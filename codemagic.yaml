@@ -34,7 +34,7 @@ workflows:
       - name: Build universal APK
         script: >
           flutter build apk --release --no-tree-shake-icons
-          --android-skip-build-dependency-validation
+          --android-skip-build-dependency-validation --verbose
 
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
