@@ -26,3 +26,6 @@ ios/Pods/
 # Misc
 *.log
 .DS_Store
+# Local backup files
+*.before_module_hub
+*.before_agp_fix
