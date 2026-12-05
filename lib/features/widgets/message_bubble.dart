@@ -46,7 +46,7 @@ class MessageBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              _isUser ? 'YOU' : 'JARVIS',
+              _isUser ? 'YOU' : 'ZYNORA',
               style: TextStyle(
                 fontSize: 10,
                 letterSpacing: 3,

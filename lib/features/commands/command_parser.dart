@@ -9,22 +9,22 @@ import '../assistant/domain/entities/assistant_entities.dart';
 ///  3. Everything else -> LLM conversation
 class CommandParser {
   static final RegExp _callRegex = RegExp(
-    r'^(?:jarvis[,\s]*)?(?:please\s+)?(?:make a call to|call|dial|phone)\s+(.+)$',
+    r'^(?:(?:zynora|jarvis)[,\s]*)?(?:please\s+)?(?:make a call to|call|dial|phone)\s+(.+)$',
     caseSensitive: false,
   );
 
   static final RegExp _smsRegex = RegExp(
-    r'^(?:jarvis[,\s]*)?(?:send (?:a )?(?:text|message|sms)(?:\s+to)?|text)\s+(.+)$',
+    r'^(?:(?:zynora|jarvis)[,\s]*)?(?:send (?:a )?(?:text|message|sms)(?:\s+to)?|text)\s+(.+)$',
     caseSensitive: false,
   );
 
   static final RegExp _openAppRegex = RegExp(
-    r'^(?:jarvis[,\s]*)?(?:please\s+)?(?:launch|open|start)\s+(?:the\s+)?(.+?)(?:\s+app)?$',
+    r'^(?:(?:zynora|jarvis)[,\s]*)?(?:please\s+)?(?:launch|open|start)\s+(?:the\s+)?(.+?)(?:\s+app)?$',
     caseSensitive: false,
   );
 
   static final RegExp _reminderRegex = RegExp(
-    r'^(?:jarvis[,\s]*)?(?:set|create)\s+(?:a\s+)?reminder\s+(?:to|for)\s+(.+)$',
+    r'^(?:(?:zynora|jarvis)[,\s]*)?(?:set|create)\s+(?:a\s+)?reminder\s+(?:to|for)\s+(.+)$',
     caseSensitive: false,
   );
 
@@ -85,7 +85,9 @@ class CommandParser {
 
     // --- Web search ---
     for (final trigger in AppConstants.searchTriggers) {
-      if (text.startsWith('jarvis, $trigger') ||
+      if (text.startsWith('zynora, $trigger') ||
+          text.startsWith('jarvis, $trigger') ||
+          text.startsWith('zynora $trigger') ||
           text.startsWith('jarvis $trigger') ||
           text.contains(trigger)) {
         final query = _extractAfterTrigger(text, trigger);

@@ -207,7 +207,7 @@ class _OrbSection extends StatelessWidget {
                   _showApiKeyDialog(
                     context,
                     notice:
-                        'A Gemini API key is required before Jarvis can think. '
+                        'A Gemini API key is required before ZYNORA can think. '
                         'Please enter it to continue.',
                   );
                   return;

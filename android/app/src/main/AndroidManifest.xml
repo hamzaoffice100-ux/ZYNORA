@@ -42,7 +42,7 @@
     </queries>
 
     <application
-        android:label="SFC Jarvis"
+        android:label="ZYNORA"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
 
