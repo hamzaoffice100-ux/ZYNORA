@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/di/injector.dart';
 import '../../../../core/theme/app_theme.dart';
 
@@ -13,6 +14,7 @@ class _ResearcherScreenState extends State<ResearcherScreen> {
   final TextEditingController _controller = TextEditingController();
   String _result = '';
   String _error = '';
+  List<SearchSource> _sources = [];
   bool _loading = false;
 
   Future<void> _research() async {
@@ -25,6 +27,7 @@ class _ResearcherScreenState extends State<ResearcherScreen> {
       _loading = true;
       _error = '';
       _result = '';
+      _sources = [];
     });
 
     try {
@@ -33,6 +36,7 @@ class _ResearcherScreenState extends State<ResearcherScreen> {
       if (!mounted) return;
       setState(() {
         _result = response.summary;
+        _sources = response.sources;
       });
     } catch (e) {
       if (!mounted) return;
@@ -43,6 +47,34 @@ class _ResearcherScreenState extends State<ResearcherScreen> {
       if (mounted) {
         setState(() => _loading = false);
       }
+    }
+  }
+
+  Future<void> _openSource(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https') {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid source link.')),
+      );
+      return;
+    }
+
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open this source.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open this source.')),
+      );
     }
   }
 
@@ -154,6 +186,42 @@ class _ResearcherScreenState extends State<ResearcherScreen> {
                 icon: const Icon(Icons.volume_up),
                 label: const Text('Read Result Aloud'),
               ),
+              if (_sources.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                const Text(
+                  'SOURCES',
+                  style: TextStyle(
+                    color: JarvisColors.neonCyan,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 2,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ..._sources.map(
+                  (source) => Card(
+                    color: JarvisColors.card,
+                    child: ListTile(
+                      leading: const Icon(
+                        Icons.open_in_new,
+                        color: JarvisColors.neonCyan,
+                      ),
+                      title: Text(
+                        source.title,
+                        style: const TextStyle(
+                          color: JarvisColors.textPrimary,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Wikipedia article',
+                        style: TextStyle(
+                          color: JarvisColors.textSecondary,
+                        ),
+                      ),
+                      onTap: () => _openSource(source.url),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ],
         ),

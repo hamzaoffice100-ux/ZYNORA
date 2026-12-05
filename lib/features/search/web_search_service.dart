@@ -5,12 +5,6 @@ import 'package:http/http.dart' as http;
 import '../assistant/domain/entities/assistant_entities.dart';
 import '../assistant/domain/repositories/assistant_repository.dart';
 
-/// Performs real-time web lookups and synthesizes spoken summaries.
-///
-/// Strategy:
-///  1. Query the DuckDuckGo Instant Answer API (keyless) for live context.
-///  2. Feed the context to Gemini via [AssistantRepository.synthesizeAnswer]
-///     so Jarvis produces a natural, concise spoken answer.
 class WebSearchService {
   WebSearchService({required AssistantRepository repository})
       : _repository = repository;
@@ -18,65 +12,106 @@ class WebSearchService {
   final AssistantRepository _repository;
   final http.Client _client = http.Client();
 
-  /// Searches the web for [query] and returns a synthesized [SearchResult].
   Future<SearchResult> search(String query) async {
-    final context = await _fetchInstantAnswer(query);
-    final summary = await _repository.synthesizeAnswer(query, context);
+    final cleanQuery = query.trim();
+
+    if (cleanQuery.isEmpty) {
+      throw ArgumentError('Please enter a research topic.');
+    }
+
+    final articles = await _fetchWikipediaArticles(cleanQuery);
+
+    if (articles.isEmpty) {
+      throw Exception(
+        'No matching Wikipedia articles found. Check your internet connection or try another topic.',
+      );
+    }
+
+    final context = articles.map((article) {
+      return 'Title: ${article['title']}\n'
+          'URL: ${article['url']}\n'
+          'Information: ${article['extract']}';
+    }).join('\n\n');
+
+    final summary = await _repository.synthesizeAnswer(
+      cleanQuery,
+      'Use only the following retrieved Wikipedia information for factual '
+      'claims. If information is insufficient, clearly say so. '
+      'Do not invent sources or facts.\n\n$context',
+    );
+
     return SearchResult(
-      query: query,
+      query: cleanQuery,
       summary: summary,
-      sourceUrl: context.isEmpty ? null : 'https://duckduckgo.com/?q=$query',
+      sourceUrl: articles.first['url'] as String,
+      sources: articles.map((article) {
+        return SearchSource(
+          title: article['title']!,
+          url: article['url']!,
+        );
+      }).toList(),
     );
   }
 
-  /// Fetches raw instant-answer JSON from DuckDuckGo.
-  Future<String> _fetchInstantAnswer(String query) async {
+  Future<List<Map<String, String>>> _fetchWikipediaArticles(
+    String query,
+  ) async {
     try {
-      final uri = Uri.parse(
-        'https://api.duckduckgo.com/'
-        '?q=${Uri.encodeComponent(query)}&format=json&no_html=1&skip_disambig=1',
+      final uri = Uri.https(
+        'en.wikipedia.org',
+        '/w/api.php',
+        {
+          'action': 'query',
+          'generator': 'search',
+          'gsrsearch': query,
+          'gsrlimit': '3',
+          'prop': 'extracts',
+          'exintro': '1',
+          'explaintext': '1',
+          'format': 'json',
+        },
       );
-      final response = await _client
-          .get(uri, headers: {'User-Agent': 'SFCJarvis/1.0'})
-          .timeout(const Duration(seconds: 10));
 
-      if (response.statusCode != 200) return '';
+      final response = await _client
+          .get(
+            uri,
+            headers: {
+              'User-Agent': 'ZYNORA/1.0 (research assistant)',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode != 200) {
+        throw Exception('Wikipedia returned HTTP ${response.statusCode}.');
+      }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final buffer = StringBuffer();
+      final pages = data['query']?['pages'];
 
-      final abstract = data['AbstractText'] as String?;
-      if (abstract != null && abstract.isNotEmpty) {
-        buffer.writeln('Abstract: $abstract');
+      if (pages is! Map<String, dynamic>) return [];
+
+      final articles = <Map<String, String>>[];
+
+      for (final value in pages.values) {
+        if (value is! Map<String, dynamic>) continue;
+
+        final title = value['title']?.toString() ?? '';
+        final extract = value['extract']?.toString() ?? '';
+        final pageId = value['pageid']?.toString() ?? '';
+
+        if (title.isEmpty || extract.isEmpty || pageId.isEmpty) continue;
+
+        articles.add({
+          'title': title,
+          'extract': extract,
+          'url': 'https://en.wikipedia.org/?curid=$pageId',
+        });
       }
 
-      final answer = data['Answer'] as String?;
-      if (answer != null && answer.isNotEmpty && answer != 'null') {
-        buffer.writeln('Direct answer: $answer');
-      }
-
-      final definition = data['Definition'] as String?;
-      if (definition != null && definition.isNotEmpty) {
-        buffer.writeln('Definition: $definition');
-      }
-
-      final related = data['RelatedTopics'] as List<dynamic>?;
-      if (related != null && related.isNotEmpty) {
-        var count = 0;
-        for (final topic in related) {
-          if (topic is Map<String, dynamic> && topic['Text'] != null) {
-            buffer.writeln('- ${topic['Text']}');
-            count++;
-            if (count >= 5) break;
-          }
-        }
-      }
-
-      return buffer.toString().trim();
-    } catch (_) {
-      // Network failure is non-fatal — Gemini can still answer from
-      // its own knowledge with an appropriate caveat.
-      return '';
+      return articles;
+    } catch (error) {
+      if (error is Exception) rethrow;
+      throw Exception('Could not read Wikipedia results: $error');
     }
   }
 

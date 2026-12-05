@@ -23,18 +23,34 @@ class ParsedCommand extends Equatable {
   List<Object?> get props => [type, rawInput, payload];
 }
 
+/// A source returned by a research search.
+class SearchSource extends Equatable {
+  const SearchSource({
+    required this.title,
+    required this.url,
+  });
+
+  final String title;
+  final String url;
+
+  @override
+  List<Object?> get props => [title, url];
+}
+
 /// Result of a web search operation.
 class SearchResult extends Equatable {
   const SearchResult({
     required this.query,
     required this.summary,
     this.sourceUrl,
+    this.sources = const [],
   });
 
   final String query;
   final String summary;
   final String? sourceUrl;
+  final List<SearchSource> sources;
 
   @override
-  List<Object?> get props => [query, summary, sourceUrl];
+  List<Object?> get props => [query, summary, sourceUrl, sources];
 }
