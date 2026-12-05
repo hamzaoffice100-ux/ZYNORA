@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../assistant/presentation/screens/home_screen.dart';
+import 'researcher_screen.dart';
 
 class ModuleHubScreen extends StatelessWidget {
   const ModuleHubScreen({super.key});
@@ -113,7 +114,9 @@ class ModuleHubScreen extends StatelessWidget {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => ModuleDetailScreen(module: module),
+                              builder: (_) => module.name == 'Researcher'
+                                ? const ResearcherScreen()
+                                : ModuleDetailScreen(module: module),
                             ),
                           );
                         },
