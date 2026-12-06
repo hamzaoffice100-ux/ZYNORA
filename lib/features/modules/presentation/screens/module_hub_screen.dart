@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../assistant/presentation/screens/home_screen.dart';
 import 'researcher_screen.dart';
 import 'wikipedia_screen.dart';
+import 'cyber_lab_screen.dart';
 
 class ModuleHubScreen extends StatelessWidget {
   const ModuleHubScreen({super.key});
@@ -119,7 +120,11 @@ class ModuleHubScreen extends StatelessWidget {
                                 ? const ResearcherScreen()
                                 : module.name == 'Wikipedia'
                                     ? const WikipediaScreen()
-                                    : ModuleDetailScreen(module: module),
+                                    : module.name == 'Cyber Lab'
+                                        ? const CyberLabScreen()
+                                        : module.name == 'Ethical Hacking'
+                                            ? const CyberLabScreen(mode: 'Ethical Hacking')
+                                            : ModuleDetailScreen(module: module),
                             ),
                           );
                         },
