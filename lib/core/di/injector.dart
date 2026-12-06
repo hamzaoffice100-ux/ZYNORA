@@ -2,37 +2,53 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/assistant/data/datasources/gemini_datasource.dart';
+import '../../features/assistant/data/datasources/memory_datasource.dart';
+import '../../features/assistant/data/datasources/gemini_provider.dart';
+import '../../features/assistant/data/datasources/openai_datasource.dart';
+import '../../features/assistant/data/datasources/openai_provider.dart';
+import '../../features/assistant/data/datasources/claude_datasource.dart';
+import '../../features/assistant/data/datasources/claude_provider.dart';
+import '../../features/assistant/data/datasources/deepseek_datasource.dart';
+import '../../features/assistant/data/datasources/deepseek_provider.dart';
+import '../../features/assistant/data/datasources/local_llm_datasource.dart';
+import '../../features/assistant/data/datasources/local_llm_provider.dart';
 import '../../features/assistant/data/repositories/assistant_repository_impl.dart';
 import '../../features/assistant/domain/repositories/assistant_repository.dart';
+import '../../features/assistant/domain/services/ai_router.dart';
 import '../../features/commands/device_action_service.dart';
 import '../../features/search/web_search_service.dart';
 import '../../features/voice/services/speech_service.dart';
 import '../../features/voice/services/tts_service.dart';
 
 /// Lightweight service locator wiring the whole dependency graph.
-///
-/// Kept intentionally simple (no codegen) — swap for get_it/Riverpod
-/// if the project scales.
 class Injector {
   Injector._();
 
   static const String apiKeyPrefKey = GeminiDatasource.prefKeyName;
 
   static late final GeminiDatasource geminiDatasource;
+  static late final MemoryDatasource memoryDatasource;
   static late final AssistantRepository assistantRepository;
+  static late final AIRouter aiRouter;
+  static late final OpenAIDatasource openaiDatasource;
+  static late final OpenAIProvider openaiProvider;
+  static late final ClaudeDatasource claudeDatasource;
+  static late final ClaudeProvider claudeProvider;
+  static late final DeepSeekDatasource deepseekDatasource;
+  static late final DeepSeekProvider deepseekProvider;
+  static late final LocalLLMDatasource localLLMDatasource;
+  static late final LocalLLMProvider localLLMProvider;
   static late final SpeechService speechService;
   static late final TTSService ttsService;
   static late final WebSearchService webSearchService;
   static late final DeviceActionService deviceActionService;
 
-  /// Whether a usable Gemini API key is currently loaded.
   static bool get isConfigured => geminiDatasource.isConfigured;
 
-  /// Persists [key] locally and hot-swaps it into the Gemini datasource.
-  /// An empty [key] clears the stored credential.
   static Future<void> applyApiKey(String key) async {
     final trimmed = key.trim();
     geminiDatasource.updateApiKey(trimmed);
+
     try {
       final prefs = await SharedPreferences.getInstance();
       if (trimmed.isEmpty) {
@@ -40,18 +56,64 @@ class Injector {
       } else {
         await prefs.setString(apiKeyPrefKey, trimmed);
       }
-    } catch (_) {/* persistence failure must never crash the UI */}
+    } catch (_) {
+      // Persistence failure must never crash the UI.
+    }
   }
 
-  /// Initializes all services without blocking or throwing — a missing
-  /// API key is tolerated so the UI can prompt the user in-app instead.
   static void initialize() {
     final apiKey = dotenv.env['GEMINI_API_KEY'] ?? '';
     final model =
         dotenv.env['GEMINI_MODEL'] ?? GeminiDatasource.fallbackModel;
 
     geminiDatasource = GeminiDatasource(apiKey: apiKey, model: model);
+    memoryDatasource = MemoryDatasource();
     assistantRepository = AssistantRepositoryImpl(geminiDatasource);
+
+    openaiDatasource = OpenAIDatasource(
+      apiKey: dotenv.env['OPENAI_API_KEY'] ?? '',
+      model: dotenv.env['OPENAI_MODEL'] ?? 'gpt-4o-mini',
+    );
+    openaiProvider = OpenAIProvider(openaiDatasource);
+
+    claudeDatasource = ClaudeDatasource(
+      apiKey: dotenv.env['CLAUDE_API_KEY'] ?? '',
+      model: dotenv.env['CLAUDE_MODEL'] ?? 'claude-3-5-haiku-latest',
+    );
+    claudeProvider = ClaudeProvider(claudeDatasource);
+
+    deepseekDatasource = DeepSeekDatasource(
+      apiKey: dotenv.env['DEEPSEEK_API_KEY'] ?? '',
+      model: dotenv.env['DEEPSEEK_MODEL'] ?? 'deepseek-chat',
+    );
+    deepseekProvider = DeepSeekProvider(deepseekDatasource);
+
+    localLLMDatasource = LocalLLMDatasource(
+      modelPath: dotenv.env['LOCAL_LLM_MODEL_PATH'] ?? '',
+    );
+    localLLMProvider = LocalLLMProvider(localLLMDatasource);
+
+    final geminiProvider = GeminiProvider(geminiDatasource);
+    aiRouter = AIRouter([
+      geminiProvider,
+      openaiProvider,
+      claudeProvider,
+      deepseekProvider,
+      localLLMProvider,
+    ]);
+
+    if (geminiProvider.isConfigured) {
+      aiRouter.selectProvider(geminiProvider.id);
+    } else if (openaiProvider.isConfigured) {
+      aiRouter.selectProvider(openaiProvider.id);
+    } else if (claudeProvider.isConfigured) {
+      aiRouter.selectProvider(claudeProvider.id);
+    } else if (deepseekProvider.isConfigured) {
+      aiRouter.selectProvider(deepseekProvider.id);
+    } else if (localLLMProvider.isConfigured) {
+      aiRouter.selectProvider(localLLMProvider.id);
+    }
+
     speechService = SpeechService();
     ttsService = TTSService();
     webSearchService = WebSearchService(repository: assistantRepository);
