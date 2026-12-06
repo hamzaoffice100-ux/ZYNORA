@@ -33,12 +33,22 @@ class WebSearchService {
           'Information: ${article['extract']}';
     }).join('\n\n');
 
-    final summary = await _repository.synthesizeAnswer(
-      cleanQuery,
-      'Use only the following retrieved Wikipedia information for factual '
-      'claims. If information is insufficient, clearly say so. '
-      'Do not invent sources or facts.\n\n$context',
-    );
+    var summary = articles.first['extract']!;
+
+    try {
+      final aiSummary = await _repository.synthesizeAnswer(
+        cleanQuery,
+        'Use only the following retrieved Wikipedia information for factual '
+        'claims. If information is insufficient, clearly say so. '
+        'Do not invent sources or facts.\n\n$context',
+      );
+
+      if (aiSummary.trim().isNotEmpty) {
+        summary = aiSummary;
+      }
+    } catch (_) {
+      // Keep the original Wikipedia extract if AI synthesis is unavailable.
+    }
 
     return SearchResult(
       query: cleanQuery,
