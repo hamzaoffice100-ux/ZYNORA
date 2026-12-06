@@ -6,6 +6,7 @@ import 'researcher_screen.dart';
 import 'wikipedia_screen.dart';
 import 'cyber_lab_screen.dart';
 
+import 'android_control_screen.dart';
 class ModuleHubScreen extends StatelessWidget {
   const ModuleHubScreen({super.key});
 
@@ -124,7 +125,9 @@ class ModuleHubScreen extends StatelessWidget {
                                         ? const CyberLabScreen()
                                         : module.name == 'Ethical Hacking'
                                             ? const CyberLabScreen(mode: 'Ethical Hacking')
-                                            : ModuleDetailScreen(module: module),
+                                            : module.name == 'Android Control'
+                                                ? const AndroidControlScreen()
+                                                : ModuleDetailScreen(module: module),
                             ),
                           );
                         },

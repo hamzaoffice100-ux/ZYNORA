@@ -1,6 +1,8 @@
 package com.sfc.jarvis
 
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Build
@@ -31,9 +33,73 @@ class MainActivity : FlutterActivity() {
                     vibrate(call.argument<Int>("ms") ?: 40)
                     result.success(true)
                 }
+                "openWifiSettings" -> {
+                    val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        Settings.Panel.ACTION_INTERNET_CONNECTIVITY
+                    } else {
+                        Settings.ACTION_WIFI_SETTINGS
+                    }
+                    openSettings(action, result)
+                }
+                "openBluetoothSettings" -> openSettings(Settings.ACTION_BLUETOOTH_SETTINGS, result)
+                "openSoundSettings" -> openSettings(Settings.ACTION_SOUND_SETTINGS, result)
+                "openDisplaySettings" -> openSettings(Settings.ACTION_DISPLAY_SETTINGS, result)
+                "openAppSettings" -> openSettings(Settings.ACTION_APPLICATION_SETTINGS, result)
+                "getDeviceInfo" -> result.success(getDeviceInfo())
+                "getBatteryStatus" -> result.success(getBatteryStatus())
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun openSettings(action: String, result: MethodChannel.Result) {
+        try {
+            val intent = Intent(action)
+            startActivity(intent)
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("SETTINGS_ERROR", e.message, null)
+        }
+    }
+
+    private fun getDeviceInfo(): Map<String, Any> {
+        return mapOf(
+            "manufacturer" to Build.MANUFACTURER,
+            "model" to Build.MODEL,
+            "androidVersion" to Build.VERSION.RELEASE,
+            "sdkInt" to Build.VERSION.SDK_INT
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getBatteryStatus(): Map<String, Any> {
+        val battery = registerReceiver(
+            null,
+            android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        )
+
+        val level = battery?.getIntExtra("level", -1) ?: -1
+        val scale = battery?.getIntExtra("scale", -1) ?: -1
+        val status = battery?.getIntExtra("status", -1) ?: -1
+
+        val percentage = if (level >= 0 && scale > 0) {
+            (level * 100) / scale
+        } else {
+            -1
+        }
+
+        val chargingStatus = when (status) {
+            2 -> "Charging"
+            3 -> "Discharging"
+            4 -> "Not charging"
+            5 -> "Full"
+            else -> "Unknown"
+        }
+
+        return mapOf(
+            "percentage" to percentage,
+            "chargingStatus" to chargingStatus
+        )
     }
 
     private fun toggleTorch(): Boolean {
