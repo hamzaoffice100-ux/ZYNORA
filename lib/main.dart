@@ -26,7 +26,10 @@ Future<void> main() async {
       Injector.geminiDatasource.updateApiKey(savedKey);
     }
 
-    if (Injector.aiRouter.activeProvider == null &&
+    final restored = await Injector.restoreActiveProvider();
+
+    if (!restored &&
+        Injector.aiRouter.activeProvider == null &&
         Injector.geminiDatasource.isConfigured) {
       Injector.aiRouter.selectProvider('gemini');
     }

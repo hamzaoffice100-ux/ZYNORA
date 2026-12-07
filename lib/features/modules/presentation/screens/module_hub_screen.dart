@@ -7,6 +7,7 @@ import 'wikipedia_screen.dart';
 import 'cyber_lab_screen.dart';
 
 import 'android_control_screen.dart';
+import '../../../assistant/presentation/screens/provider_settings_screen.dart';
 class ModuleHubScreen extends StatelessWidget {
   const ModuleHubScreen({super.key});
 
@@ -44,6 +45,18 @@ class ModuleHubScreen extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const HomeScreen()),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'AI Provider Settings',
+            icon: const Icon(Icons.settings_rounded),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ProviderSettingsScreen(),
+                ),
               );
             },
           ),

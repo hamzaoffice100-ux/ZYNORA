@@ -25,6 +25,7 @@ class Injector {
   Injector._();
 
   static const String apiKeyPrefKey = GeminiDatasource.prefKeyName;
+  static const String activeProviderPrefKey = 'active_ai_provider';
 
   static late final GeminiDatasource geminiDatasource;
   static late final MemoryDatasource memoryDatasource;
@@ -44,6 +45,30 @@ class Injector {
   static late final DeviceActionService deviceActionService;
 
   static bool get isConfigured => geminiDatasource.isConfigured;
+
+  static Future<bool> saveActiveProvider() async {
+    final providerId = aiRouter.activeProviderId;
+    if (providerId == null) return false;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return await prefs.setString(activeProviderPrefKey, providerId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> restoreActiveProvider() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final providerId = prefs.getString(activeProviderPrefKey);
+
+      if (providerId == null || providerId.isEmpty) return false;
+      return aiRouter.selectProvider(providerId);
+    } catch (_) {
+      return false;
+    }
+  }
 
   static Future<void> applyApiKey(String key) async {
     final trimmed = key.trim();
