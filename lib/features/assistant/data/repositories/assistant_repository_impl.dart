@@ -1,15 +1,17 @@
 import '../../domain/repositories/assistant_repository.dart';
 import '../datasources/gemini_datasource.dart';
+import '../../domain/services/ai_router.dart';
 
-/// Production implementation backed by the Gemini datasource.
+/// Production implementation using the active AI provider for chat.
 class AssistantRepositoryImpl implements AssistantRepository {
-  AssistantRepositoryImpl(this._datasource);
+  AssistantRepositoryImpl(this._router, this._datasource);
 
+  final AIRouter _router;
   final GeminiDatasource _datasource;
 
   @override
   Future<String> sendMessage(String message) =>
-      _datasource.sendMessage(message);
+      _router.sendMessage(message);
 
   @override
   Future<String> synthesizeAnswer(String query, String searchContext) {
@@ -22,5 +24,5 @@ class AssistantRepositoryImpl implements AssistantRepository {
   }
 
   @override
-  void resetConversation() => _datasource.resetSession();
+  void resetConversation() => _router.resetConversation();
 }

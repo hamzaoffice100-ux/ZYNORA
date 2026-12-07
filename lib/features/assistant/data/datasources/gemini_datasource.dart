@@ -38,6 +38,14 @@ class GeminiDatasource {
 
   /// Hot-swaps the API key at runtime (from the in-app settings dialog)
   /// and rebuilds the conversation session synchronously.
+  void setSharedContext(String context) {
+    final normalized = context.trim();
+    if (_sharedContext == normalized) return;
+    _sharedContext = normalized;
+    _chat = _createChatSession();
+    _sessionKey = _apiKey;
+  }
+
   void updateApiKey(String apiKey) {
     _apiKey = apiKey.trim();
     _chat = _createChatSession();
@@ -55,6 +63,7 @@ class GeminiDatasource {
 
   String _apiKey;
   final String _model;
+  String _sharedContext = '';
   late ChatSession _chat;
 
   /// The credential the current [_chat] session was built with.
@@ -96,7 +105,14 @@ class GeminiDatasource {
     final generativeModel = GenerativeModel(
       model: _model,
       apiKey: _apiKey,
-      systemInstruction: Content.system(_systemPersona),
+      systemInstruction: Content.system(
+        _sharedContext.isEmpty
+            ? _systemPersona
+            : '$_systemPersona\n\n'
+                'User-approved memory context:\n'
+                '$_sharedContext\n\n'
+                'Use this context when relevant to the user request.',
+      ),
       generationConfig: GenerationConfig(
         temperature: 0.7,
         maxOutputTokens: 512,

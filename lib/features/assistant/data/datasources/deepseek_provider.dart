@@ -5,6 +5,12 @@ class DeepSeekProvider implements AIProvider {
   DeepSeekProvider(this._datasource);
 
   final DeepSeekDatasource _datasource;
+  String _sharedContext = '';
+
+  @override
+  void setSharedContext(String context) {
+    _sharedContext = context.trim();
+  }
 
   @override
   String get id => 'deepseek';
@@ -17,7 +23,13 @@ class DeepSeekProvider implements AIProvider {
 
   @override
   Future<String> sendMessage(String message) {
-    return _datasource.sendMessage(message);
+    final prompt = _sharedContext.isEmpty
+        ? message
+        : 'User-approved memory context:\n'
+            '$_sharedContext\n\n'
+            'Current user message:\n$message';
+
+    return _datasource.sendMessage(prompt);
   }
 
   @override

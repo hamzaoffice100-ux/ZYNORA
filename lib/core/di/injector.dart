@@ -68,7 +68,6 @@ class Injector {
 
     geminiDatasource = GeminiDatasource(apiKey: apiKey, model: model);
     memoryDatasource = MemoryDatasource();
-    assistantRepository = AssistantRepositoryImpl(geminiDatasource);
 
     openaiDatasource = OpenAIDatasource(
       apiKey: dotenv.env['OPENAI_API_KEY'] ?? '',
@@ -113,6 +112,8 @@ class Injector {
     } else if (localLLMProvider.isConfigured) {
       aiRouter.selectProvider(localLLMProvider.id);
     }
+
+    assistantRepository = AssistantRepositoryImpl(aiRouter, geminiDatasource);
 
     speechService = SpeechService();
     ttsService = TTSService();

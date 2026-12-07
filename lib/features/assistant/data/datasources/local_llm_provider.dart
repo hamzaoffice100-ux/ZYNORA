@@ -5,6 +5,12 @@ class LocalLLMProvider implements AIProvider {
   LocalLLMProvider(this._datasource);
 
   final LocalLLMDatasource _datasource;
+  String _sharedContext = '';
+
+  @override
+  void setSharedContext(String context) {
+    _sharedContext = context.trim();
+  }
 
   @override
   String get id => 'local';
@@ -17,7 +23,13 @@ class LocalLLMProvider implements AIProvider {
 
   @override
   Future<String> sendMessage(String message) {
-    return _datasource.sendMessage(message);
+    final prompt = _sharedContext.isEmpty
+        ? message
+        : 'User-approved memory context:\n'
+            '$_sharedContext\n\n'
+            'Current user message:\n$message';
+
+    return _datasource.sendMessage(prompt);
   }
 
   @override

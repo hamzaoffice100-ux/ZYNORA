@@ -5,6 +5,10 @@ class GeminiProvider implements AIProvider {
   GeminiProvider(this._datasource);
 
   final GeminiDatasource _datasource;
+  @override
+  void setSharedContext(String context) {
+    _datasource.setSharedContext(context);
+  }
 
   @override
   String get id => 'gemini';

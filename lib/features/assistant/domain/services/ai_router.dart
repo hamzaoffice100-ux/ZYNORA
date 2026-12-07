@@ -10,6 +10,17 @@ class AIRouter {
 
   final Map<String, AIProvider> _providers = {};
   String? _activeProviderId;
+  String _sharedContext = '';
+
+  void setSharedContext(String context) {
+    _sharedContext = context.trim();
+
+    for (final provider in _providers.values) {
+      provider.setSharedContext(_sharedContext);
+    }
+  }
+
+  String get sharedContext => _sharedContext;
 
   List<AIProvider> get providers =>
       List.unmodifiable(_providers.values);

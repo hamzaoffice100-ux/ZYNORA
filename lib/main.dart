@@ -25,7 +25,23 @@ Future<void> main() async {
     if (savedKey != null && savedKey.trim().isNotEmpty) {
       Injector.geminiDatasource.updateApiKey(savedKey);
     }
-  } catch (_) {}
+
+    if (Injector.aiRouter.activeProvider == null &&
+        Injector.geminiDatasource.isConfigured) {
+      Injector.aiRouter.selectProvider('gemini');
+    }
+
+    final memories = await Injector.memoryDatasource.getMemories();
+    final sharedContext = memories
+        .map((memory) => memory['content'])
+        .whereType<String>()
+        .where((content) => content.trim().isNotEmpty)
+        .join('\n');
+
+    Injector.aiRouter.setSharedContext(sharedContext);
+  } catch (error) {
+    debugPrint('WARNING: Saved settings or memories could not be loaded: $error');
+  }
 
   runApp(const SfcJarvisApp());
 }
