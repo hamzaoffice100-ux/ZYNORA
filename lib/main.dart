@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/di/injector.dart';
 import 'core/theme/app_theme.dart';
@@ -20,18 +19,17 @@ Future<void> main() async {
   Injector.initialize();
 
   try {
-    final prefs = await SharedPreferences.getInstance();
-    final savedKey = prefs.getString(Injector.apiKeyPrefKey);
-    if (savedKey != null && savedKey.trim().isNotEmpty) {
-      Injector.geminiDatasource.updateApiKey(savedKey);
-    }
+    await Injector.loadSavedProviderApiKeys();
 
     final restored = await Injector.restoreActiveProvider();
 
-    if (!restored &&
-        Injector.aiRouter.activeProvider == null &&
-        Injector.geminiDatasource.isConfigured) {
-      Injector.aiRouter.selectProvider('gemini');
+    if (!restored && Injector.aiRouter.activeProvider == null) {
+      for (final provider in Injector.aiRouter.providers) {
+        if (provider.id != 'local' && provider.isConfigured) {
+          Injector.aiRouter.selectProvider(provider.id);
+          break;
+        }
+      }
     }
 
     final memories = await Injector.memoryDatasource.getMemories();
@@ -43,7 +41,7 @@ Future<void> main() async {
 
     Injector.aiRouter.setSharedContext(sharedContext);
   } catch (error) {
-    debugPrint('WARNING: Saved settings or memories could not be loaded: $error');
+    debugPrint('WARNING: Saved settings or memories could not be loaded.');
   }
 
   runApp(const SfcJarvisApp());

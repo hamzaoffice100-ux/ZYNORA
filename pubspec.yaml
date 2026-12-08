@@ -31,6 +31,7 @@ dependencies:
 
   # Local persistence (API key entry)
   shared_preferences: ^2.2.3
+  flutter_secure_storage: ^10.3.4
 
   # UI Utilities
   cupertino_icons: ^1.0.8

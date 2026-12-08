@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Exception thrown when the Gemini backend fails.
 class GeminiException implements Exception {
@@ -77,18 +76,8 @@ class GeminiDatasource {
     }
   }
 
-  /// Re-reads the freshest credential before EVERY request.
-  /// Priority: user-entered key (SharedPreferences) -> dotenv/env key.
-  Future<String> _latestApiKey() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(prefKeyName)?.trim();
-      if (saved != null && saved.isNotEmpty && saved != placeholderKeys) {
-        return saved;
-      }
-    } catch (_) {/* prefs unavailable — fall back to in-memory/dotenv key */}
-    return _apiKey;
-  }
+  /// Returns the credential loaded by Injector from secure storage or dotenv.
+  Future<String> _latestApiKey() async => _apiKey;
 
   /// Rebuilds the chat session whenever the active key has changed,
   /// picking up new credentials while preserving multi-turn behavior.

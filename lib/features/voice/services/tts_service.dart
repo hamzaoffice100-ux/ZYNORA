@@ -2,65 +2,163 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import '../../../core/constants/app_constants.dart';
 
-/// Callback fired when TTS finishes speaking a full utterance.
 typedef SpeakCompletionCallback = void Function();
 
-/// Wraps `flutter_tts` with Jarvis-tuned voice settings.
 class TTSService {
   final FlutterTts _tts = FlutterTts();
+
   bool _initialized = false;
   bool _speaking = false;
+  bool _initializing = false;
 
-  /// Whether an utterance is currently being spoken.
+  List<String> _availableLanguages = [];
+
   bool get isSpeaking => _speaking;
+  List<String> get availableLanguages =>
+      List.unmodifiable(_availableLanguages);
 
   Future<void> initialize() async {
-    if (_initialized) return;
+    if (_initialized || _initializing) return;
+
+    _initializing = true;
+
     try {
-      await _tts.setLanguage('en-US');
+      _tts.setStartHandler(() {
+        _speaking = true;
+      });
+
+      _tts.setCompletionHandler(() {
+        _speaking = false;
+      });
+
+      _tts.setCancelHandler(() {
+        _speaking = false;
+      });
+
+      _tts.setErrorHandler((dynamic error) {
+        _speaking = false;
+      });
+
       await _tts.setPitch(AppConstants.ttsPitch);
       await _tts.setSpeechRate(AppConstants.ttsSpeechRate);
       await _tts.setVolume(1.0);
       await _tts.awaitSpeakCompletion(true);
-      _tts.setStartHandler(() {
-        _speaking = true;
-      });
-      _tts.setCompletionHandler(() {
-        _speaking = false;
-      });
-      _tts.setCancelHandler(() {
-        _speaking = false;
-      });
-      _tts.setErrorHandler((dynamic msg) {
-        _speaking = false;
-      });
+
+      try {
+        final languages = await _tts.getLanguages;
+        if (languages is List) {
+          _availableLanguages = languages
+              .map((language) => language.toString())
+              .toList();
+        }
+      } catch (_) {
+        _availableLanguages = [];
+      }
+
       _initialized = true;
     } catch (_) {
       _initialized = false;
+    } finally {
+      _initializing = false;
     }
   }
 
-  /// Speaks [text] aloud. Returns when the utterance completes.
+  bool _supportsLanguage(String languageCode) {
+    if (_availableLanguages.isEmpty) return true;
+
+    return _availableLanguages.any((language) {
+      final value = language.toLowerCase().replaceAll('_', '-');
+      final requested = languageCode.toLowerCase();
+
+      return value == requested ||
+          value.startsWith('$requested-');
+    });
+  }
+
+  String _detectLanguage(String text) {
+    if (RegExp(r'[\u0600-\u06FF]').hasMatch(text)) {
+      return 'ur-PK';
+    }
+
+    const romanUrduWords = {
+      'hai', 'hain', 'hy', 'aur', 'kya', 'kaise',
+      'kaisa', 'kyun', 'nahi', 'nahin', 'haan',
+      'acha', 'achha', 'mujhe', 'mera', 'meri',
+      'mere', 'apka', 'aap', 'tum', 'karo',
+      'kren', 'karna', 'batao', 'btao', 'chahiye',
+      'liye', 'mein', 'main', 'krdo', 'kardo',
+      'abhi', 'agla', 'pehle', 'phir', 'yeh',
+      'yh', 'woh', 'wo', 'theek', 'shukriya',
+    };
+
+    final words = text.toLowerCase().split(
+      RegExp(r'[^a-z]+'),
+    ).where((word) => word.isNotEmpty).toList();
+
+    final matches = words.where(romanUrduWords.contains).length;
+
+    if (words.isNotEmpty && matches >= 2) {
+      return 'ur-PK';
+    }
+
+    return 'en-US';
+  }
+
   Future<void> speak(String text) async {
-    if (!_initialized) await initialize();
     if (text.trim().isEmpty) return;
-    // Strip markdown artifacts that sound bad when spoken.
+
+    if (!_initialized) {
+      await initialize();
+    }
+
+    if (!_initialized) return;
+
     final clean = text
         .replaceAll(RegExp(r'[*_#`>]'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+
+    if (clean.isEmpty) return;
+
+    final preferredLanguage = _detectLanguage(clean);
+    final language = _supportsLanguage(preferredLanguage)
+        ? preferredLanguage
+        : 'en-US';
+
     try {
+      await _tts.setLanguage(language);
+      _speaking = true;
       await _tts.speak(clean);
-    } catch (_) {/* TTS engine failure — fail silently, UI still shows text */}
+    } catch (_) {
+      _speaking = false;
+    }
   }
 
-  /// Stops any ongoing speech.
+  Future<void> setLanguage(String languageCode) async {
+    if (!_initialized) await initialize();
+    if (!_initialized) return;
+
+    if (!_supportsLanguage(languageCode)) return;
+
+    try {
+      await _tts.setLanguage(languageCode);
+    } catch (_) {
+      // Requested voice may not be supported by the device.
+    }
+  }
+
   Future<void> stop() async {
     try {
       await _tts.stop();
-    } catch (_) {/* nothing playing */}
+    } catch (_) {
+      // Nothing playing.
+    }
+
     _speaking = false;
   }
 
-  void dispose() => _tts.stop();
+  void dispose() {
+    _speaking = false;
+    _tts.stop();
+  }
 }

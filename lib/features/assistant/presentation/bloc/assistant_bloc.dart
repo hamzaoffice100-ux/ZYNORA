@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -51,6 +50,15 @@ class AssistantTranscriptReceived extends AssistantEvent {
   List<Object?> get props => [text, isFinal];
 }
 
+/// A speech recognition error was reported.
+class AssistantSpeechError extends AssistantEvent {
+  const AssistantSpeechError(this.message);
+  final String message;
+
+  @override
+  List<Object?> get props => [message];
+}
+
 /// Process a finalized user command.
 class AssistantProcessCommand extends AssistantEvent {
   const AssistantProcessCommand(this.command);
@@ -70,7 +78,7 @@ class AssistantResetConversation extends AssistantEvent {
   const AssistantResetConversation();
 }
 
-/// Fired after the Gemini API key changes in settings so the UI
+/// Fired after AI provider configuration changes so the UI
 /// can drop stale error state immediately.
 class AssistantConfigRefreshed extends AssistantEvent {
   const AssistantConfigRefreshed();
@@ -133,6 +141,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     on<AssistantStartListening>(_onStartListening);
     on<AssistantStopListening>(_onStopListening);
     on<AssistantTranscriptReceived>(_onTranscriptReceived);
+    on<AssistantSpeechError>(_onSpeechError);
     on<AssistantProcessCommand>(_onProcessCommand);
     on<AssistantSpeechCompleted>(_onSpeechCompleted);
     on<AssistantResetConversation>(_onResetConversation);
@@ -156,6 +165,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
       emit(_copyWith(handsFree: true));
       add(const AssistantStartListening());
     } else {
+      _listenGeneration++;
       await _speech.stop();
       await _tts.stop();
       emit(_copyWith(
@@ -165,31 +175,76 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     }
   }
 
+  bool _finalTranscriptQueued = false;
+  bool _startingListening = false;
+  int _listenGeneration = 0;
+
   Future<void> _onStartListening(
     AssistantStartListening event,
     Emitter<AssistantState> emit,
   ) async {
-    if (_tts.isSpeaking) return; // don't talk over Jarvis
-    emit(_copyWith(phase: AssistantPhase.listening, interimTranscript: ''));
+    if (_startingListening || _tts.isSpeaking || _speech.isListening) {
+      return;
+    }
 
-    await _speech.listen(
-      onResult: (text) =>
-          add(AssistantTranscriptReceived(text)),
-      onError: (error) => add(AssistantProcessCommand('')),
-      onStatus: (listening) {
-        if (!listening) {
-          // Session ended without final result handled elsewhere.
-        }
-      },
-    );
+    _startingListening = true;
+    final generation = ++_listenGeneration;
+    _finalTranscriptQueued = false;
+
+    emit(_copyWith(
+      phase: AssistantPhase.listening,
+      interimTranscript: '',
+      errorMessage: null,
+    ));
+
+    try {
+      await _speech.listen(
+        onResult: (text, isFinal) {
+          if (generation == _listenGeneration) {
+            add(AssistantTranscriptReceived(text, isFinal: isFinal));
+          }
+        },
+        onError: (error) {
+          if (generation == _listenGeneration) {
+            add(AssistantSpeechError(error));
+          }
+        },
+        onStatus: (_) {},
+      );
+
+      if (generation != _listenGeneration) {
+        await _speech.stop();
+      }
+    } finally {
+      _startingListening = false;
+    }
+  }
+
+  Future<void> _onSpeechError(
+    AssistantSpeechError event,
+    Emitter<AssistantState> emit,
+  ) async {
+    _listenGeneration++;
+    await _speech.stop();
+    emit(_copyWith(
+      phase: AssistantPhase.error,
+      handsFree: false,
+      interimTranscript: '',
+      errorMessage: event.message,
+    ));
   }
 
   Future<void> _onStopListening(
     AssistantStopListening event,
     Emitter<AssistantState> emit,
   ) async {
+    _listenGeneration++;
     await _speech.stop();
-    emit(_copyWith(phase: state.handsFree ? AssistantPhase.idle : AssistantPhase.idle));
+    emit(_copyWith(
+      phase: AssistantPhase.idle,
+      handsFree: false,
+      interimTranscript: '',
+    ));
   }
 
   void _onTranscriptReceived(
@@ -197,21 +252,16 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     Emitter<AssistantState> emit,
   ) {
     emit(_copyWith(interimTranscript: event.text));
-    // Debounce: process once we have a stable transcript. STT emits
-    // continuously; treat each update as candidate and process after
-    // short silence via timer reset.
-    _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 1200), () {
-      final text = event.text.trim();
-      if (text.isNotEmpty) {
-        add(AssistantProcessCommand(text));
-      } else {
-        add(const AssistantStartListening());
-      }
-    });
+
+    if (!event.isFinal || _finalTranscriptQueued) return;
+
+    final text = event.text.trim();
+    if (text.isEmpty) return;
+
+    _finalTranscriptQueued = true;
+    add(AssistantProcessCommand(text));
   }
 
-  Timer? _debounceTimer;
 
   Future<void> _onProcessCommand(
     AssistantProcessCommand event,
@@ -225,6 +275,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
       return;
     }
 
+    _listenGeneration++;
     await _speech.stop();
     emit(_copyWith(
       phase: AssistantPhase.processing,
@@ -265,10 +316,16 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     AssistantSpeechCompleted event,
     Emitter<AssistantState> emit,
   ) async {
-    if (state.handsFree) {
+    if (state.handsFree && !_tts.isSpeaking) {
       add(const AssistantStartListening());
-    } else {
-      emit(_copyWith(phase: AssistantPhase.idle));
+      return;
+    }
+
+    if (!_speech.isListening) {
+      emit(_copyWith(
+        phase: AssistantPhase.idle,
+        interimTranscript: '',
+      ));
     }
   }
 
@@ -280,7 +337,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     emit(_copyWith(messages: [], phase: AssistantPhase.idle));
   }
 
-  /// Fired right after a new Gemini API key is saved — clears any
+  /// Fired after provider configuration changes — clears any
   /// stale configuration error from the UI without wiping transcript.
   void _onConfigRefreshed(
     AssistantConfigRefreshed event,
@@ -343,7 +400,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     if (msg.contains('api_key') ||
         msg.contains('api key') ||
         msg.contains('not configured')) {
-      return 'my Gemini API key is not configured. Tap the gear icon to set it.';
+      return 'the active AI provider is not configured. Open Provider Settings to add its API key.';
     }
     if (msg.contains('socketexception') || msg.contains('network')) {
       return 'I cannot reach the network right now.';
@@ -353,7 +410,6 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
 
   @override
   Future<void> close() async {
-    _debounceTimer?.cancel();
     _speech.dispose();
     _tts.dispose();
     await super.close();

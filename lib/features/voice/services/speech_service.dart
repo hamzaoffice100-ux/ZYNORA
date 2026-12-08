@@ -1,45 +1,95 @@
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
-/// Callbacks emitted by [SpeechService].
-typedef SpeechResultCallback = void Function(String text);
+typedef SpeechResultCallback = void Function(String text, bool isFinal);
 typedef SpeechErrorCallback = void Function(String error);
 typedef SpeechStatusCallback = void Function(bool listening);
 
-/// Wraps `speech_to_text` with permission handling and stream-style callbacks.
 class SpeechService {
   final stt.SpeechToText _speech = stt.SpeechToText();
+
   bool _initialized = false;
+  bool _listening = false;
+  bool _initializing = false;
 
-  /// Whether the device speech recognizer is available.
-  bool get isAvailable => _initialized && _speech.isAvailable;
-
-  /// Initializes the underlying recognizer. Requests mic permission first.
-  Future<bool> initialize() async {
-    if (_initialized) return _speech.isAvailable;
-
-    var status = await Permission.microphone.status;
-    if (!status.isGranted) {
-      status = await Permission.microphone.request();
-      if (!status.isGranted) return false;
-    }
-
-    try {
-      _initialized = await _speech.initialize(
-        onError: (error) => _onError?.call(error.errorMsg),
-      );
-    } catch (_) {
-      _initialized = false;
-    }
-    return _initialized;
-  }
+  String _localeId = 'en_US';
 
   SpeechErrorCallback? _onError;
   SpeechStatusCallback? _onStatus;
 
-  /// Starts listening. Results arrive via callbacks.
-  ///
-  /// [partialResults] enables live interim transcripts.
+  bool get isAvailable => _initialized && _speech.isAvailable;
+  bool get isListening => _listening;
+  String get currentLocale => _localeId;
+
+  Future<bool> initialize() async {
+    if (_initialized && _speech.isAvailable) return true;
+    if (_initializing) return false;
+
+    _initializing = true;
+
+    try {
+      var permission = await Permission.microphone.status;
+
+      if (!permission.isGranted) {
+        permission = await Permission.microphone.request();
+      }
+
+      if (!permission.isGranted) {
+        _onError?.call('Microphone permission denied.');
+        return false;
+      }
+
+      _initialized = await _speech.initialize(
+        onError: (error) {
+          _listening = false;
+          _onError?.call(error.errorMsg);
+          _onStatus?.call(false);
+        },
+        onStatus: (status) {
+          _listening = status == 'listening';
+          _onStatus?.call(_listening);
+        },
+      );
+
+      return _initialized && _speech.isAvailable;
+    } catch (error) {
+      _initialized = false;
+      _listening = false;
+      _onError?.call('Speech initialization failed: $error');
+      return false;
+    } finally {
+      _initializing = false;
+    }
+  }
+
+  Future<List<stt.LocaleName>> getAvailableLocales() async {
+    if (!await initialize()) return [];
+
+    try {
+      return await _speech.locales();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<bool> setLanguage(String localeId) async {
+    if (!await initialize()) return false;
+
+    try {
+      final locales = await _speech.locales();
+      final available = locales.any(
+        (locale) => locale.localeId == localeId,
+      );
+
+      if (!available) return false;
+
+      _localeId = localeId;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> listen({
     required SpeechResultCallback onResult,
     required SpeechErrorCallback onError,
@@ -49,46 +99,63 @@ class SpeechService {
     _onError = onError;
     _onStatus = onStatus;
 
-    if (!_initialized) {
-      final ok = await initialize();
-      if (!ok) {
-        onError('Speech recognition unavailable. Check microphone permission.');
-        return;
-      }
+    if (_listening) return;
+
+    if (!await initialize()) {
+      onError(
+        'Speech recognition unavailable. Check microphone permission and speech services.',
+      );
+      return;
     }
 
-    await _speech.listen(
-      onResult: (result) {
-        final text = result.recognizedWords.trim();
-        if (text.isNotEmpty) onResult(text);
-        // Final recognition ends the session.
-        if (result.finalResult) onStatus(false);
-      },
-      localeId: 'en_US',
-      listenOptions: stt.SpeechListenOptions(
-        partialResults: partialResults,
-        cancelOnError: true,
-        listenMode: stt.ListenMode.confirmation,
-      ),
-    );
-    onStatus(true);
+    try {
+      await _speech.listen(
+        onResult: (result) {
+          final text = result.recognizedWords.trim();
+
+          if (text.isNotEmpty) {
+            onResult(text, result.finalResult);
+          }
+        },
+        localeId: _localeId,
+        listenOptions: stt.SpeechListenOptions(
+          partialResults: partialResults,
+          cancelOnError: true,
+          listenMode: stt.ListenMode.confirmation,
+        ),
+      );
+    } catch (error) {
+      _listening = false;
+      onError('Could not start listening: $error');
+      onStatus(false);
+    }
   }
 
-  /// Stops active listening.
   Future<void> stop() async {
     try {
       await _speech.stop();
-    } catch (_) {/* already stopped */}
+    } catch (_) {
+      // Recognition may already be stopped.
+    }
+
+    _listening = false;
     _onStatus?.call(false);
   }
 
-  /// Cancels active listening and discards results.
   Future<void> cancel() async {
     try {
       await _speech.cancel();
-    } catch (_) {/* nothing to cancel */}
+    } catch (_) {
+      // Nothing to cancel.
+    }
+
+    _listening = false;
     _onStatus?.call(false);
   }
 
-  void dispose() => _speech.cancel();
+  void dispose() {
+    _speech.cancel();
+    _listening = false;
+    _initialized = false;
+  }
 }
