@@ -76,7 +76,7 @@ class GeminiDatasource {
     }
   }
 
-  /// Returns the credential loaded by Injector from secure storage or dotenv.
+  /// Returns the credential loaded by Injector from secure storage.
   Future<String> _latestApiKey() async => _apiKey;
 
   /// Rebuilds the chat session whenever the active key has changed,

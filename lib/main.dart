@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'core/di/injector.dart';
 import 'core/theme/app_theme.dart';
@@ -9,12 +8,6 @@ import 'features/modules/presentation/screens/module_hub_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  try {
-    await dotenv.load(fileName: '.env');
-  } catch (_) {
-    debugPrint('WARNING: .env not found. Gemini API key may be required.');
-  }
 
   Injector.initialize();
 

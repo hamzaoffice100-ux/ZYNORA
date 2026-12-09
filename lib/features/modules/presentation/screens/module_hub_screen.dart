@@ -8,6 +8,7 @@ import 'cyber_lab_screen.dart';
 
 import 'android_control_screen.dart';
 import 'self_evolution_screen.dart';
+import 'coding_assistant_screen.dart';
 import '../../../assistant/presentation/screens/provider_settings_screen.dart';
 class ModuleHubScreen extends StatelessWidget {
   const ModuleHubScreen({super.key});
@@ -142,6 +143,8 @@ class ModuleHubScreen extends StatelessWidget {
                                             ? const CyberLabScreen(mode: 'Ethical Hacking')
                                             : module.name == 'Android Control'
                                                 ? const AndroidControlScreen()
+                                                : module.name == 'Coding Assistant'
+                                                    ? const CodingAssistantScreen()
                                                 : module.name == 'Self Repair & Evolution'
                                                     ? const SelfEvolutionScreen()
                                                     : ModuleDetailScreen(module: module),

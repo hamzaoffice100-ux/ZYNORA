@@ -1,5 +1,4 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/assistant/data/datasources/gemini_datasource.dart';
@@ -102,16 +101,7 @@ class Injector {
         if (verified != trimmed) return false;
       }
 
-      final fallbackKey = switch (providerId) {
-        'gemini' => 'GEMINI_API_KEY',
-        'openai' => 'OPENAI_API_KEY',
-        'claude' => 'CLAUDE_API_KEY',
-        'deepseek' => 'DEEPSEEK_API_KEY',
-        _ => '',
-      };
-      final effectiveKey = trimmed.isEmpty
-          ? (dotenv.env[fallbackKey] ?? '')
-          : trimmed;
+      final effectiveKey = trimmed;
 
       switch (providerId) {
         case 'gemini':
@@ -151,10 +141,11 @@ class Injector {
 
   static Future<void> loadSavedProviderApiKeys() async {
     SharedPreferences? prefs;
+
     try {
       prefs = await SharedPreferences.getInstance();
     } catch (_) {
-      // Secure storage can still be loaded if preferences are unavailable.
+      // Secure storage can still be loaded without preferences.
     }
 
     for (final entry in _providerKeyNames.entries) {
@@ -168,7 +159,6 @@ class Injector {
           final legacyKey = prefs?.getString(apiKeyPrefKey)?.trim();
 
           if (savedKey != null && savedKey.trim().isNotEmpty) {
-            // Remove the old plaintext copy only after secure read succeeds.
             if (legacyKey != null && legacyKey.isNotEmpty) {
               await prefs?.remove(apiKeyPrefKey);
             }
@@ -180,17 +170,15 @@ class Injector {
                 key: storageKey,
                 value: legacyKey,
               );
+
               final verified = await secureStorage.read(key: storageKey);
 
               if (verified == legacyKey) {
                 savedKey = verified;
                 await prefs?.remove(apiKeyPrefKey);
-              } else {
-                geminiDatasource.updateApiKey(legacyKey);
               }
             } catch (_) {
-              // Keep the legacy copy and use it in memory if migration fails.
-              geminiDatasource.updateApiKey(legacyKey);
+              // Retain legacy data for a future secure migration.
             }
           }
         }
@@ -212,47 +200,39 @@ class Injector {
           }
         }
       } catch (_) {
-        // Keep existing in-memory or dotenv credentials on storage errors.
-        if (providerId == 'gemini') {
-          final legacyKey = prefs?.getString(apiKeyPrefKey)?.trim();
-          if (legacyKey != null &&
-              legacyKey.isNotEmpty &&
-              legacyKey != GeminiDatasource.placeholderKeys) {
-            geminiDatasource.updateApiKey(legacyKey);
-          }
-        }
+        // Keep the app running if secure storage is unavailable.
       }
     }
   }
 
   static void initialize() {
-    final apiKey = dotenv.env['GEMINI_API_KEY'] ?? '';
+    const apiKey = '';
     final model =
-        dotenv.env['GEMINI_MODEL'] ?? GeminiDatasource.fallbackModel;
+        GeminiDatasource.fallbackModel;
 
     geminiDatasource = GeminiDatasource(apiKey: apiKey, model: model);
     memoryDatasource = MemoryDatasource();
 
     openaiDatasource = OpenAIDatasource(
-      apiKey: dotenv.env['OPENAI_API_KEY'] ?? '',
-      model: dotenv.env['OPENAI_MODEL'] ?? 'gpt-4o-mini',
+      apiKey: '',
+      model: 'gpt-4o-mini',
     );
     openaiProvider = OpenAIProvider(openaiDatasource);
 
     claudeDatasource = ClaudeDatasource(
-      apiKey: dotenv.env['CLAUDE_API_KEY'] ?? '',
-      model: dotenv.env['CLAUDE_MODEL'] ?? 'claude-3-5-haiku-latest',
+      apiKey: '',
+      model: 'claude-3-5-haiku-latest',
     );
     claudeProvider = ClaudeProvider(claudeDatasource);
 
     deepseekDatasource = DeepSeekDatasource(
-      apiKey: dotenv.env['DEEPSEEK_API_KEY'] ?? '',
-      model: dotenv.env['DEEPSEEK_MODEL'] ?? 'deepseek-chat',
+      apiKey: '',
+      model: 'deepseek-chat',
     );
     deepseekProvider = DeepSeekProvider(deepseekDatasource);
 
     localLLMDatasource = LocalLLMDatasource(
-      modelPath: dotenv.env['LOCAL_LLM_MODEL_PATH'] ?? '',
+      modelPath: '',
     );
     localLLMProvider = LocalLLMProvider(localLLMDatasource);
 
