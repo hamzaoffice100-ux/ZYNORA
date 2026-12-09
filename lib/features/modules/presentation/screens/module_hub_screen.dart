@@ -7,6 +7,7 @@ import 'wikipedia_screen.dart';
 import 'cyber_lab_screen.dart';
 
 import 'android_control_screen.dart';
+import 'self_evolution_screen.dart';
 import '../../../assistant/presentation/screens/provider_settings_screen.dart';
 class ModuleHubScreen extends StatelessWidget {
   const ModuleHubScreen({super.key});
@@ -29,6 +30,7 @@ class ModuleHubScreen extends StatelessWidget {
     _Module('Reader', Icons.menu_book_rounded, 'Read documents and text'),
     _Module('Wikipedia', Icons.public_rounded, 'Knowledge explorer'),
     _Module('Knowledge Base', Icons.psychology_rounded, 'General knowledge'),
+    _Module('Self Repair & Evolution', Icons.auto_awesome_rounded, 'System health, learning and improvement'),
   ];
 
   @override
@@ -140,7 +142,9 @@ class ModuleHubScreen extends StatelessWidget {
                                             ? const CyberLabScreen(mode: 'Ethical Hacking')
                                             : module.name == 'Android Control'
                                                 ? const AndroidControlScreen()
-                                                : ModuleDetailScreen(module: module),
+                                                : module.name == 'Self Repair & Evolution'
+                                                    ? const SelfEvolutionScreen()
+                                                    : ModuleDetailScreen(module: module),
                             ),
                           );
                         },
