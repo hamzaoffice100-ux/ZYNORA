@@ -6,10 +6,12 @@ class TaskExecutionResult {
   const TaskExecutionResult({
     required this.plan,
     required this.report,
+    this.searchResult,
   });
 
   final TaskPlan plan;
   final String report;
+  final SearchResult? searchResult;
 }
 
 class TaskExecutor {
@@ -75,6 +77,7 @@ class TaskExecutor {
       return TaskExecutionResult(
         plan: cancelledPlan,
         report: 'This task needs your approval before continuing.',
+        searchResult: null,
       );
     }
 
@@ -132,6 +135,15 @@ class TaskExecutor {
           error: error.toString(),
         );
 
+        for (var remaining = index + 1;
+            remaining < updatedSteps.length;
+            remaining++) {
+          updatedSteps[remaining] = updatedSteps[remaining].copyWith(
+            status: TaskStatus.cancelled,
+            error: 'Not run because an earlier step failed.',
+          );
+        }
+
         final failedPlan = plan.copyWith(
           steps: updatedSteps,
           status: TaskStatus.failed,
@@ -141,6 +153,7 @@ class TaskExecutor {
         return TaskExecutionResult(
           plan: failedPlan,
           report: 'Task failed: $error',
+          searchResult: searchResult,
         );
       }
     }
@@ -154,6 +167,7 @@ class TaskExecutor {
     return TaskExecutionResult(
       plan: completedPlan,
       report: report,
+      searchResult: searchResult,
     );
   }
 

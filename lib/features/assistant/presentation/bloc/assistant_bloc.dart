@@ -371,10 +371,15 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     Emitter<AssistantState> emit,
   ) async {
     _taskGeneration++;
+    _listenGeneration++;
+    await _speech.stop();
+    await _tts.stop();
     _repository.resetConversation();
     emit(_copyWith(
       messages: [],
       phase: AssistantPhase.idle,
+      handsFree: false,
+      interimTranscript: '',
       clearTaskPlan: true,
     ));
   }

@@ -24,3 +24,21 @@ workflows:
 
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
+
+  android-validation:
+    name: ZYNORA — Tests and Analysis Only
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      flutter: stable
+
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+
+      - name: Run all unit tests
+        script: flutter test
+
+      - name: Static analysis
+        script: flutter analyze --no-fatal-infos

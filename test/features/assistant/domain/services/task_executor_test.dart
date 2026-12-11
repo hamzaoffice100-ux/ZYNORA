@@ -89,6 +89,10 @@ void main() {
       expect(result.report, contains('Test research summary'));
       expect(result.report, contains('Test source'));
       expect(search.calls, 1);
+      expect(result.searchResult, isNotNull);
+      expect(result.searchResult!.query, 'robotics');
+      expect(result.searchResult!.sources, hasLength(1));
+      expect(result.searchResult!.sources.first.title, 'Test source');
     });
 
     test('blocks execution when approval is required', () async {
@@ -110,7 +114,11 @@ void main() {
 
       expect(result.plan.status, TaskStatus.failed);
       expect(result.plan.steps.first.status, TaskStatus.failed);
-      expect(result.plan.steps.last.status, TaskStatus.pending);
+      expect(result.plan.steps.last.status, TaskStatus.cancelled);
+      expect(
+        result.plan.steps.last.error,
+        'Not run because an earlier step failed.',
+      );
       expect(result.report, contains('Task failed:'));
     });
 
