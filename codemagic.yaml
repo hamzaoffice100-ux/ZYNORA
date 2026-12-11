@@ -11,6 +11,9 @@ workflows:
       - name: Get Flutter packages
         script: flutter pub get
 
+      - name: Run unit tests
+        script: flutter test
+
       - name: Static analysis
         script: flutter analyze --no-fatal-infos
 

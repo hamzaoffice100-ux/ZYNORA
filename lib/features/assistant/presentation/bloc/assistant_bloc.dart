@@ -10,6 +10,9 @@ import '../../../voice/services/speech_service.dart';
 import '../../../voice/services/tts_service.dart';
 import '../../data/models/chat_message.dart';
 import '../../domain/entities/assistant_entities.dart';
+import '../../domain/entities/task_entities.dart';
+import '../../domain/services/task_planner.dart';
+import '../../domain/services/task_executor.dart';
 import '../../domain/repositories/assistant_repository.dart';
 
 // ============================== EVENTS ==============================
@@ -95,6 +98,7 @@ abstract class AssistantState extends Equatable {
     this.interimTranscript = '',
     this.handsFree = false,
     this.errorMessage,
+    this.taskPlan,
   });
 
   final AssistantPhase phase;
@@ -102,10 +106,11 @@ abstract class AssistantState extends Equatable {
   final String interimTranscript;
   final bool handsFree;
   final String? errorMessage;
+  final TaskPlan? taskPlan;
 
   @override
   List<Object?> get props =>
-      [phase, messages, interimTranscript, handsFree, errorMessage];
+      [phase, messages, interimTranscript, handsFree, errorMessage, taskPlan];
 }
 
 class AssistantInitial extends AssistantState {}
@@ -117,6 +122,7 @@ class AssistantUpdated extends AssistantState {
     super.interimTranscript = '',
     super.handsFree = false,
     super.errorMessage,
+    super.taskPlan,
   });
 }
 
@@ -131,11 +137,15 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     required AssistantRepository repository,
     required WebSearchService webSearchService,
     required DeviceActionService deviceActionService,
+    required TaskPlanner taskPlanner,
+    required TaskExecutor taskExecutor,
   })  : _speech = speechService,
         _tts = ttsService,
         _repository = repository,
         _search = webSearchService,
         _actions = deviceActionService,
+        _taskPlanner = taskPlanner,
+        _taskExecutor = taskExecutor,
         super(AssistantInitial()) {
     on<AssistantToggleHandsFree>(_onToggleHandsFree);
     on<AssistantStartListening>(_onStartListening);
@@ -153,6 +163,8 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
   final AssistantRepository _repository;
   final WebSearchService _search;
   final DeviceActionService _actions;
+  final TaskPlanner _taskPlanner;
+  final TaskExecutor _taskExecutor;
   final CommandParser _parser = CommandParser();
 
   // ============================ HANDLERS ============================
@@ -176,6 +188,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
   }
 
   bool _finalTranscriptQueued = false;
+  int _taskGeneration = 0;
   bool _startingListening = false;
   int _listenGeneration = 0;
 
@@ -275,17 +288,40 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
       return;
     }
 
+    final taskGeneration = ++_taskGeneration;
     _listenGeneration++;
     await _speech.stop();
     emit(_copyWith(
       phase: AssistantPhase.processing,
       messages: [...state.messages, ChatMessage.user(command)],
       interimTranscript: '',
+      clearTaskPlan: true,
     ));
 
-    final parsed = _parser.parse(command);
-
     try {
+      final taskPlan = _taskPlanner.plan(command);
+
+      if (taskPlan != null) {
+        emit(_copyWith(taskPlan: taskPlan));
+        final result = await _taskExecutor.execute(
+          taskPlan,
+          onProgress: (progressPlan) {
+            if (!emit.isDone && _taskGeneration == taskGeneration) {
+              emit(_copyWith(taskPlan: progressPlan));
+            }
+          },
+        );
+        if (emit.isDone || _taskGeneration != taskGeneration) return;
+        await _respond(
+          result.report,
+          emit,
+          isError: result.plan.status == TaskStatus.failed,
+        );
+        return;
+      }
+
+      final parsed = _parser.parse(command);
+
       switch (parsed.type) {
         case IntentType.deviceAction:
           final result = await _actions.execute(parsed.payload);
@@ -304,6 +340,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
           break;
       }
     } catch (e) {
+      if (emit.isDone || _taskGeneration != taskGeneration) return;
       await _respond(
         'Apologies Sir, I encountered an error: ${_friendlyError(e)}',
         emit,
@@ -333,8 +370,13 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     AssistantResetConversation event,
     Emitter<AssistantState> emit,
   ) async {
+    _taskGeneration++;
     _repository.resetConversation();
-    emit(_copyWith(messages: [], phase: AssistantPhase.idle));
+    emit(_copyWith(
+      messages: [],
+      phase: AssistantPhase.idle,
+      clearTaskPlan: true,
+    ));
   }
 
   /// Fired after provider configuration changes — clears any
@@ -385,6 +427,8 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     String? interimTranscript,
     bool? handsFree,
     String? errorMessage,
+    TaskPlan? taskPlan,
+    bool clearTaskPlan = false,
   }) {
     return AssistantUpdated(
       phase: phase ?? state.phase,
@@ -392,6 +436,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
       interimTranscript: interimTranscript ?? state.interimTranscript,
       handsFree: handsFree ?? state.handsFree,
       errorMessage: errorMessage,
+      taskPlan: clearTaskPlan ? null : taskPlan ?? state.taskPlan,
     );
   }
 

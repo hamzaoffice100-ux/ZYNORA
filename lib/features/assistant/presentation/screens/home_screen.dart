@@ -6,6 +6,7 @@ import '../../../../core/di/injector.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/message_bubble.dart';
 import '../../../widgets/orb_widget.dart';
+import '../../domain/entities/task_entities.dart';
 import '../bloc/assistant_bloc.dart';
 import 'provider_settings_screen.dart';
 
@@ -60,6 +61,8 @@ class HomeScreen extends StatelessWidget {
               const _HandsFreeToggle(),
               // Live status + transcript
               Expanded(child: _TranscriptPanel()),
+              // Autonomous task progress
+              const _TaskProgressPanel(),
               // Smart prompt suggestions
               const _SuggestionPanel(),
               // Orb
@@ -263,6 +266,189 @@ class _SuggestionPanel extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+
+// ======================== AUTONOMOUS TASK PROGRESS ========================
+
+class _TaskProgressPanel extends StatelessWidget {
+  const _TaskProgressPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<AssistantBloc, AssistantState>(
+      builder: (context, state) {
+        final plan = state.taskPlan;
+        if (plan == null) return const SizedBox.shrink();
+
+        final finished = plan.steps.where((step) {
+          return step.status == TaskStatus.completed ||
+              step.status == TaskStatus.failed ||
+              step.status == TaskStatus.cancelled;
+        }).length;
+        final running = plan.steps.any(
+          (step) => step.status == TaskStatus.running,
+        );
+        final progress = plan.steps.isEmpty
+            ? 0.0
+            : (finished + (running ? 0.5 : 0)) / plan.steps.length;
+
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: JarvisColors.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: JarvisColors.neonCyan.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.account_tree_rounded,
+                    size: 17,
+                    color: JarvisColors.neonCyan,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'AUTONOMOUS TASK',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.5,
+                        color: JarvisColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _taskStatusLabel(plan.status),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: _taskStatusColor(plan.status),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 5,
+                  backgroundColor:
+                      JarvisColors.textSecondary.withValues(alpha: 0.2),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    JarvisColors.neonCyan,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...plan.steps.map((step) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        _stepStatusIcon(step.status),
+                        size: 15,
+                        color: _taskStatusColor(step.status),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              step.title,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: JarvisColors.textPrimary,
+                              ),
+                            ),
+                            if (step.error != null)
+                              Text(
+                                step.error!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: JarvisColors.danger,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _taskStatusLabel(step.status),
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: _taskStatusColor(step.status),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _taskStatusLabel(TaskStatus status) {
+    switch (status) {
+      case TaskStatus.pending:
+        return 'PENDING';
+      case TaskStatus.running:
+        return 'RUNNING';
+      case TaskStatus.completed:
+        return 'COMPLETED';
+      case TaskStatus.failed:
+        return 'FAILED';
+      case TaskStatus.cancelled:
+        return 'CANCELLED';
+    }
+  }
+
+  Color _taskStatusColor(TaskStatus status) {
+    switch (status) {
+      case TaskStatus.pending:
+        return JarvisColors.textSecondary;
+      case TaskStatus.running:
+        return JarvisColors.neonBlue;
+      case TaskStatus.completed:
+        return JarvisColors.success;
+      case TaskStatus.failed:
+      case TaskStatus.cancelled:
+        return JarvisColors.danger;
+    }
+  }
+
+  IconData _stepStatusIcon(TaskStatus status) {
+    switch (status) {
+      case TaskStatus.pending:
+        return Icons.hourglass_empty_rounded;
+      case TaskStatus.running:
+        return Icons.sync_rounded;
+      case TaskStatus.completed:
+        return Icons.check_circle_rounded;
+      case TaskStatus.failed:
+        return Icons.error_rounded;
+      case TaskStatus.cancelled:
+        return Icons.block_rounded;
+    }
   }
 }
 

@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/di/injector.dart';
 import 'core/theme/app_theme.dart';
 import 'features/assistant/presentation/bloc/assistant_bloc.dart';
+import 'features/assistant/domain/services/task_planner.dart';
+import 'features/assistant/domain/services/task_executor.dart';
 import 'features/modules/presentation/screens/module_hub_screen.dart';
 
 Future<void> main() async {
@@ -52,6 +54,10 @@ class SfcJarvisApp extends StatelessWidget {
         repository: Injector.assistantRepository,
         webSearchService: Injector.webSearchService,
         deviceActionService: Injector.deviceActionService,
+        taskPlanner: TaskPlanner(),
+        taskExecutor: TaskExecutor(
+          searchService: Injector.webSearchService,
+        ),
       ),
       child: MaterialApp(
         title: 'ZYNORA',
