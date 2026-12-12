@@ -15,7 +15,6 @@ class ModuleHubScreen extends StatelessWidget {
 
   static const List<_Module> modules = [
     _Module('Cyber Lab', Icons.security_rounded, 'Cybersecurity learning'),
-    _Module('Ethical Hacking', Icons.shield_rounded, 'Legal security education'),
     _Module('Android Control', Icons.phone_android_rounded, 'Device tools and controls'),
     _Module('Local LLM', Icons.memory_rounded, 'On-device AI models'),
     _Module('Robotics', Icons.smart_toy_rounded, 'Robotics knowledge'),
@@ -139,8 +138,6 @@ class ModuleHubScreen extends StatelessWidget {
                                     ? const WikipediaScreen()
                                     : module.name == 'Cyber Lab'
                                         ? const CyberLabScreen()
-                                        : module.name == 'Ethical Hacking'
-                                            ? const CyberLabScreen(mode: 'Ethical Hacking')
                                             : module.name == 'Android Control'
                                                 ? const AndroidControlScreen()
                                                 : module.name == 'Coding Assistant'

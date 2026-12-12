@@ -14,7 +14,6 @@ class ModuleDiagnosticService {
   static const Map<String, String> _dedicatedScreens = {
     'Android Control': 'android_control_screen.dart',
     'Cyber Lab': 'cyber_lab_screen.dart',
-    'Ethical Hacking': 'cyber_lab_screen.dart',
     'Researcher': 'researcher_screen.dart',
     'Wikipedia': 'wikipedia_screen.dart',
     'Self Repair & Evolution': 'self_evolution_screen.dart',
@@ -22,7 +21,6 @@ class ModuleDiagnosticService {
 
   static const List<String> _modules = [
     'Cyber Lab',
-    'Ethical Hacking',
     'Android Control',
     'Local LLM',
     'Robotics',
