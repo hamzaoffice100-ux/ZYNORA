@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/di/injector.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../assistant/domain/entities/assistant_entities.dart';
 
 class WikipediaScreen extends StatefulWidget {
   const WikipediaScreen({super.key});
