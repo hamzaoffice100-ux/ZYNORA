@@ -47,6 +47,8 @@ class FakeSearchService extends WebSearchService {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('AssistantBloc reset', () {
     late FakeRepository repository;
     late FakeSpeechService speech;
