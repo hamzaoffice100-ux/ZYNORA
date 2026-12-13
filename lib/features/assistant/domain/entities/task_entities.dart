@@ -30,6 +30,7 @@ class TaskStep extends Equatable {
   final bool requiresApproval;
 
   TaskStep copyWith({
+    Map<String, String>? arguments,
     TaskStatus? status,
     String? result,
     String? error,
@@ -38,7 +39,7 @@ class TaskStep extends Equatable {
       id: id,
       title: title,
       toolId: toolId,
-      arguments: arguments,
+      arguments: arguments ?? this.arguments,
       status: status ?? this.status,
       result: result ?? this.result,
       error: error ?? this.error,
