@@ -56,8 +56,9 @@ class _OrbWidgetState extends State<OrbWidget>
       case AssistantPhase.speaking:
         return JarvisColors.success;
       case AssistantPhase.idle:
+        return JarvisColors.neonCyan;
       case AssistantPhase.error:
-        return JarvisColors.neonDeep;
+        return JarvisColors.danger;
     }
   }
 
@@ -111,9 +112,8 @@ class _OrbWidgetState extends State<OrbWidget>
                     );
                   }),
 
-                // Rotating HUD arc while processing
-                if (widget.phase == AssistantPhase.processing)
-                  CustomPaint(
+                // Jarvis Arc Reactor HUD rings (all phases)
+                CustomPaint(
                     size: Size.square(widget.size * 1.25),
                     painter: _ArcPainter(
                       progress: t,
@@ -182,8 +182,9 @@ class _OrbWidgetState extends State<OrbWidget>
       case AssistantPhase.speaking:
         return Icons.volume_up_rounded;
       case AssistantPhase.idle:
-      case AssistantPhase.error:
         return Icons.mic_none_rounded;
+      case AssistantPhase.error:
+        return Icons.error_outline_rounded;
     }
   }
 }
@@ -205,15 +206,14 @@ class _ArcPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..color = color.withValues(alpha: 0.7);
 
-    for (var i = 0; i < 4; i++) {
-      final start = progress * 2 * math.pi + i * math.pi / 2;
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        start,
-        math.pi / 5,
-        false,
-        paint,
-      );
+    for (var i = 0; i < 6; i++) {
+      final start = progress * 2 * math.pi + i * math.pi / 3;
+      canvas.drawArc(Rect.fromCircle(center: center, radius: radius), start, math.pi / 6, false, paint);
+    }
+    final innerPaint = Paint()..style = PaintingStyle.stroke..strokeWidth = 1.8..color = color.withValues(alpha: 0.45);
+    for (var i = 0; i < 8; i++) {
+      final start = -progress * 2 * math.pi + i * math.pi / 4;
+      canvas.drawArc(Rect.fromCircle(center: center, radius: radius * 0.82), start, math.pi / 10, false, innerPaint);
     }
   }
 
