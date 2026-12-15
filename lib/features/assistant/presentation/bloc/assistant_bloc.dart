@@ -410,6 +410,17 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
       errorMessage: isError ? reply : null,
     ));
     await _tts.speak(reply);
+
+    final speechError = _tts.lastError;
+    if (speechError != null) {
+      emit(_copyWith(
+        phase: AssistantPhase.error,
+        handsFree: false,
+        errorMessage: speechError,
+      ));
+      return;
+    }
+
     add(const AssistantSpeechCompleted());
   }
 
@@ -423,6 +434,17 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
       messages: [...state.messages, ChatMessage.jarvis(text)],
     ));
     await _tts.speak(text);
+
+    final speechError = _tts.lastError;
+    if (speechError != null) {
+      emit(_copyWith(
+        phase: AssistantPhase.error,
+        handsFree: false,
+        errorMessage: speechError,
+      ));
+      return;
+    }
+
     add(const AssistantSpeechCompleted());
   }
 

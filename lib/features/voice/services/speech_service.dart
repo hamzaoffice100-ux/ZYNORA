@@ -10,7 +10,7 @@ class SpeechService {
 
   bool _initialized = false;
   bool _listening = false;
-  bool _initializing = false;
+  Future<bool>? _initializationFuture;
 
   String _localeId = 'en_US';
 
@@ -21,12 +21,25 @@ class SpeechService {
   bool get isListening => _listening;
   String get currentLocale => _localeId;
 
-  Future<bool> initialize() async {
-    if (_initialized && _speech.isAvailable) return true;
-    if (_initializing) return false;
+  Future<bool> initialize() {
+    if (_initialized && _speech.isAvailable) {
+      return Future<bool>.value(true);
+    }
 
-    _initializing = true;
+    final pending = _initializationFuture;
+    if (pending != null) return pending;
 
+    final future = _initializeOnce();
+    _initializationFuture = future;
+
+    return future.whenComplete(() {
+      if (identical(_initializationFuture, future)) {
+        _initializationFuture = null;
+      }
+    });
+  }
+
+  Future<bool> _initializeOnce() async {
     try {
       var permission = await Permission.microphone.status;
 
@@ -57,8 +70,6 @@ class SpeechService {
       _listening = false;
       _onError?.call('Speech initialization failed: $error');
       return false;
-    } finally {
-      _initializing = false;
     }
   }
 

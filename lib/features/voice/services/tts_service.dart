@@ -2,8 +2,6 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import '../../../core/constants/app_constants.dart';
 
-typedef SpeakCompletionCallback = void Function();
-
 class TTSService {
   final FlutterTts _tts = FlutterTts();
 
@@ -11,24 +9,38 @@ class TTSService {
   bool _speaking = false;
   Future<void>? _initFuture;
 
+  String? _lastError;
   List<String> _availableLanguages = [];
 
   bool get isSpeaking => _speaking;
+  String? get lastError => _lastError;
   List<String> get availableLanguages =>
       List.unmodifiable(_availableLanguages);
 
   Future<void> initialize() async {
     if (_initialized) return;
-    if (_initFuture != null) {
-      await _initFuture;
+
+    final pending = _initFuture;
+    if (pending != null) {
+      await pending;
       return;
     }
 
-    _initFuture = _performInitialize();
-    await _initFuture;
+    final future = _performInitialize();
+    _initFuture = future;
+
+    try {
+      await future;
+    } finally {
+      if (identical(_initFuture, future)) {
+        _initFuture = null;
+      }
+    }
   }
 
   Future<void> _performInitialize() async {
+    _lastError = null;
+
     try {
       _tts.setStartHandler(() {
         _speaking = true;
@@ -44,6 +56,7 @@ class TTSService {
 
       _tts.setErrorHandler((dynamic error) {
         _speaking = false;
+        _lastError = 'Text-to-speech playback error: $error';
       });
 
       await _tts.setPitch(AppConstants.ttsPitch);
@@ -63,22 +76,21 @@ class TTSService {
       }
 
       _initialized = true;
-    } catch (_) {
+    } catch (error) {
       _initialized = false;
-    } finally {
-      _initFuture = null;
+      _speaking = false;
+      _lastError = 'Text-to-speech initialization failed: $error';
     }
   }
 
   bool _supportsLanguage(String languageCode) {
     if (_availableLanguages.isEmpty) return true;
 
+    final requested = languageCode.toLowerCase().replaceAll('_', '-');
+
     return _availableLanguages.any((language) {
       final value = language.toLowerCase().replaceAll('_', '-');
-      final requested = languageCode.toLowerCase();
-
-      return value == requested ||
-          value.startsWith('$requested-');
+      return value == requested || value.startsWith('$requested-');
     });
   }
 
@@ -98,9 +110,10 @@ class TTSService {
       'yh', 'woh', 'wo', 'theek', 'shukriya',
     };
 
-    final words = text.toLowerCase().split(
-      RegExp(r'[^a-z]+'),
-    ).where((word) => word.isNotEmpty).toList();
+    final words = text.toLowerCase()
+        .split(RegExp(r'[^a-z]+'))
+        .where((word) => word.isNotEmpty)
+        .toList();
 
     final matches = words.where(romanUrduWords.contains).length;
 
@@ -114,11 +127,14 @@ class TTSService {
   Future<void> speak(String text) async {
     if (text.trim().isEmpty) return;
 
-    if (!_initialized) {
-      await initialize();
-    }
+    _lastError = null;
 
-    if (!_initialized) return;
+    await initialize();
+
+    if (!_initialized) {
+      _lastError ??= 'Text-to-speech is not available on this device.';
+      return;
+    }
 
     final clean = text
         .replaceAll(RegExp(r'[*_#`>]'), '')
@@ -134,34 +150,40 @@ class TTSService {
 
     try {
       await _tts.stop();
+
       await _tts.setLanguage(language);
+
       _speaking = true;
-      await _tts.speak(clean);
-    } catch (_) {
-      // Ignore TTS playback errors on unsupported devices.
+      final result = await _tts.speak(clean);
+
+      if (result == 0) {
+        throw Exception('The Android TTS engine rejected the speech request.');
+      }
+    } catch (error) {
+      _speaking = false;
+      _lastError = 'Could not speak the response: $error';
     } finally {
       _speaking = false;
     }
   }
 
   Future<void> setLanguage(String languageCode) async {
-    if (!_initialized) await initialize();
-    if (!_initialized) return;
-
-    if (!_supportsLanguage(languageCode)) return;
+    await initialize();
+    if (!_initialized || !_supportsLanguage(languageCode)) return;
 
     try {
       await _tts.setLanguage(languageCode);
-    } catch (_) {
-      // Requested voice may not be supported by the device.
+      _lastError = null;
+    } catch (error) {
+      _lastError = 'Could not select voice language: $error';
     }
   }
 
   Future<void> stop() async {
     try {
       await _tts.stop();
-    } catch (_) {
-      // Nothing playing.
+    } catch (error) {
+      _lastError = 'Could not stop speech: $error';
     }
 
     _speaking = false;

@@ -125,15 +125,6 @@ class _HandsFreeToggle extends StatelessWidget {
                 Switch(
                   value: state.handsFree,
                   onChanged: (value) {
-                    if (value && !Injector.isConfigured) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const ProviderSettingsScreen(),
-                        ),
-                      );
-                      return;
-                    }
-
                     context.read<AssistantBloc>().add(
                       AssistantToggleHandsFree(value),
                     );
@@ -464,15 +455,6 @@ class _OrbSection extends StatelessWidget {
             OrbWidget(
               phase: state.phase,
               onTap: () {
-                // Gate on API key before starting the voice loop.
-                if (!Injector.isConfigured) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ProviderSettingsScreen(),
-                    ),
-                  );
-                  return;
-                }
                 if (state.phase == AssistantPhase.listening) {
                   context
                       .read<AssistantBloc>()
