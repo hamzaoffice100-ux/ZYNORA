@@ -9,7 +9,7 @@ class TTSService {
 
   bool _initialized = false;
   bool _speaking = false;
-  bool _initializing = false;
+  Future<void>? _initFuture;
 
   List<String> _availableLanguages = [];
 
@@ -18,10 +18,17 @@ class TTSService {
       List.unmodifiable(_availableLanguages);
 
   Future<void> initialize() async {
-    if (_initialized || _initializing) return;
+    if (_initialized) return;
+    if (_initFuture != null) {
+      await _initFuture;
+      return;
+    }
 
-    _initializing = true;
+    _initFuture = _performInitialize();
+    await _initFuture;
+  }
 
+  Future<void> _performInitialize() async {
     try {
       _tts.setStartHandler(() {
         _speaking = true;
@@ -59,7 +66,7 @@ class TTSService {
     } catch (_) {
       _initialized = false;
     } finally {
-      _initializing = false;
+      _initFuture = null;
     }
   }
 
@@ -126,10 +133,13 @@ class TTSService {
         : 'en-US';
 
     try {
+      await _tts.stop();
       await _tts.setLanguage(language);
       _speaking = true;
       await _tts.speak(clean);
     } catch (_) {
+      // Ignore TTS playback errors on unsupported devices.
+    } finally {
       _speaking = false;
     }
   }

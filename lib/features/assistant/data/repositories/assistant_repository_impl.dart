@@ -15,12 +15,19 @@ class AssistantRepositoryImpl implements AssistantRepository {
 
   @override
   Future<String> synthesizeAnswer(String query, String searchContext) {
-    return _datasource.synthesize(
-      'User query: "$query"\n\n'
-      'Search context:\n$searchContext\n\n'
-      'Answer the user query using this context. If the context is '
-      'insufficient, answer from your own knowledge and note the limitation.',
-    );
+    final prompt =
+        'User query: "$query"\n\n'
+        'Search context:\n$searchContext\n\n'
+        'Answer the user query using this context in 2-4 concise spoken sentences (no markdown). '
+        'If the context is insufficient, answer from your own knowledge and note the limitation.';
+    final active = _router.activeProvider;
+    if (active != null && active.isConfigured && active.id != 'gemini') {
+      return _router.sendMessage(prompt);
+    }
+    if (!_datasource.isConfigured && active != null && active.isConfigured) {
+      return _router.sendMessage(prompt);
+    }
+    return _datasource.synthesize(prompt);
   }
 
   @override

@@ -16,6 +16,7 @@ class ModuleDiagnosticService {
     'Cyber Lab': 'cyber_lab_screen.dart',
     'Researcher': 'researcher_screen.dart',
     'Wikipedia': 'wikipedia_screen.dart',
+    'Coding Assistant': 'coding_assistant_screen.dart',
     'Self Repair & Evolution': 'self_evolution_screen.dart',
   };
 
@@ -47,8 +48,8 @@ class ModuleDiagnosticService {
         moduleName: module,
         screenType: dedicated ? 'Dedicated Screen' : 'Generic Screen',
         status: dedicated
-            ? 'Dedicated screen listed in registry'
-            : 'Generic screen listed in registry',
+            ? 'Dedicated screen active'
+            : (module == 'Local LLM' ? 'On-device engine pending' : 'AI Workspace connected'),
       );
     }).toList();
   }

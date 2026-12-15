@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 
@@ -29,7 +30,7 @@ class GeminiDatasource {
   static const String prefKeyName = 'gemini_api_key';
 
   /// Stable default model for the google_generative_ai SDK.
-  static const String fallbackModel = 'gemini-1.5-flash';
+  static const String fallbackModel = 'gemini-2.5-flash';
 
   /// Whether a usable API key has been provided.
   bool get isConfigured =>
@@ -156,7 +157,7 @@ class GeminiDatasource {
     final key = await _latestApiKey();
     _ensureSession(key);
     try {
-      final response = await _chat.sendMessage(Content.text(prompt));
+      final response = await _chat.sendMessage(Content.text(prompt)).timeout(const Duration(seconds: 30));
       final text = response.text;
       if (text == null || text.trim().isEmpty) {
         throw GeminiException('Empty response from $_model');
@@ -184,7 +185,7 @@ class GeminiDatasource {
           'concise, natural spoken answer (2-4 sentences). No markdown.',
         ),
       );
-      final response = await model.generateContent([Content.text(prompt)]);
+      final response = await model.generateContent([Content.text(prompt)]).timeout(const Duration(seconds: 30));
       final text = response.text;
       if (text == null || text.trim().isEmpty) {
         throw GeminiException('Empty synthesis response');

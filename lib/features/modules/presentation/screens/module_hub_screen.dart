@@ -14,6 +14,7 @@ import 'cyber_lab_screen.dart';
 import 'android_control_screen.dart';
 import 'self_evolution_screen.dart';
 import 'coding_assistant_screen.dart';
+import 'module_workspace_screen.dart';
 
 class ModuleHubScreen extends StatelessWidget {
   const ModuleHubScreen({super.key});
@@ -109,7 +110,7 @@ class ModuleHubScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${modules.length} modules • ALL SYSTEMS • SELECT MODULE TO ACCESS',
+                        '${modules.length} modules • CONNECTED WORKSPACES • SELECT MODULE TO ACCESS',
                         style: const TextStyle(
                           color: JarvisColors.textSecondary,
                           fontSize: 12,
@@ -241,7 +242,7 @@ class ModuleHubScreen extends StatelessWidget {
                                                     ? const CodingAssistantScreen()
                                                 : module.name == 'Self Repair & Evolution'
                                                     ? const SelfEvolutionScreen()
-                                                    : ModuleDetailScreen(module: module),
+                                                    : ModuleWorkspaceScreen(moduleName: module.name, icon: module.icon, description: module.description),
                             ),
                           );
                         },
