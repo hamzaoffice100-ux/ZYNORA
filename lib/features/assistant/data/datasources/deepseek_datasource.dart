@@ -17,12 +17,16 @@ class DeepSeekDatasource {
   String _apiKey;
   final String model;
   final http.Client _client;
+  final List> _history = [];
 
   bool get isConfigured => _apiKey.isNotEmpty;
 
   void updateApiKey(String key) {
     _apiKey = key.trim();
+    _history.clear();
   }
+
+  void resetSession() => _history.clear();
 
   Future<String> sendMessage(String message) async {
     if (!isConfigured) {
@@ -37,17 +41,14 @@ class DeepSeekDatasource {
       },
       body: jsonEncode({
         'model': model,
-        'messages': [
-          {'role': 'user', 'content': message},
-        ],
+        'messages': [..._history, {'role': 'user', 'content': message}],
         'stream': false,
       }),
-    );
+    ).timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
-      throw Exception(
-        'DeepSeek request failed (${response.statusCode}).',
-      );
+      final body = response.body.length > 200 ? response.body.substring(0, 200) : response.body;
+      throw Exception('DeepSeek request failed (${response.statusCode}): $body');
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -65,6 +66,9 @@ class DeepSeekDatasource {
       throw Exception('DeepSeek returned no message text.');
     }
 
+    _history.add({'role': 'user', 'content': message});
+    _history.add({'role': 'assistant', 'content': content.trim()});
+    if (_history.length > 20) _history.removeRange(0, _history.length - 20);
     return content.trim();
   }
 

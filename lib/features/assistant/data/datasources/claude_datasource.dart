@@ -17,12 +17,16 @@ class ClaudeDatasource {
   String _apiKey;
   final String model;
   final http.Client _client;
+  final List> _history = [];
 
   bool get isConfigured => _apiKey.isNotEmpty;
 
   void updateApiKey(String key) {
     _apiKey = key.trim();
+    _history.clear();
   }
+
+  void resetSession() => _history.clear();
 
   Future<String> sendMessage(String message) async {
     if (!isConfigured) {
@@ -39,16 +43,13 @@ class ClaudeDatasource {
       body: jsonEncode({
         'model': model,
         'max_tokens': 1024,
-        'messages': [
-          {'role': 'user', 'content': message},
-        ],
+        'messages': [..._history, {'role': 'user', 'content': message}],
       }),
-    );
+    ).timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
-      throw Exception(
-        'Claude request failed (${response.statusCode}).',
-      );
+      final body = response.body.length > 200 ? response.body.substring(0, 200) : response.body;
+      throw Exception('Claude request failed (${response.statusCode}): $body');
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -69,7 +70,11 @@ class ClaudeDatasource {
       throw Exception('Claude returned no message text.');
     }
 
-    return textBlocks.join('\n').trim();
+    final reply = textBlocks.join('\n').trim();
+    _history.add({'role': 'user', 'content': message});
+    _history.add({'role': 'assistant', 'content': reply});
+    if (_history.length > 20) _history.removeRange(0, _history.length - 20);
+    return reply;
   }
 
   void dispose() {
