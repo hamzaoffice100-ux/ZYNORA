@@ -33,7 +33,7 @@ dependencies:
   flutter_secure_storage: ^10.3.4
 
   # File handling
-  file_picker: ^8.1.7
+  file_picker: ^10.3.10
   path_provider: ^2.1.5
 
   # UI Utilities
