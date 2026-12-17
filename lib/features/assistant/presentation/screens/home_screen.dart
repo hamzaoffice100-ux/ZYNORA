@@ -5,7 +5,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/injector.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/message_bubble.dart';
-import '../../../widgets/orb_widget.dart';
+import '../../../widgets/reactor_widget.dart';
 import '../../domain/entities/task_entities.dart';
 import '../bloc/assistant_bloc.dart';
 import 'provider_settings_screen.dart';
@@ -450,10 +450,18 @@ class _OrbSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<AssistantBloc, AssistantState>(
       builder: (context, state) {
+        final screenHeight = MediaQuery.sizeOf(context).height;
+        final reactorSize = screenHeight < 700
+            ? 165.0
+            : screenHeight < 800
+                ? 185.0
+                : 205.0;
+
         return Column(
           children: [
-            OrbWidget(
+            ReactorWidget(
               phase: state.phase,
+              size: reactorSize,
               onTap: () {
                 if (state.phase == AssistantPhase.listening) {
                   context

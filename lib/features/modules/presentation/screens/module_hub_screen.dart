@@ -4,8 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/di/injector.dart';
 import '../../../assistant/presentation/bloc/assistant_bloc.dart';
-import '../../../widgets/orb_widget.dart';
-import '../../../widgets/holographic_avatar_widget.dart';
+import '../../../widgets/reactor_widget.dart';
+
 import '../../../assistant/presentation/screens/home_screen.dart';
 import '../../../assistant/presentation/screens/provider_settings_screen.dart';
 import 'researcher_screen.dart';
@@ -194,15 +194,15 @@ class ModuleHubScreen extends StatelessWidget {
                   builder: (context, state) => Column(
                     children: [
                       const SizedBox(height: 12),
-                      HolographicAvatarWidget(
-                        phase: state.phase.name,
-                        size: 220,
-                      ),
-                      const SizedBox(height: 4),
-                      OrbWidget(
+                      ReactorWidget(
                         phase: state.phase,
-                        size: 130,
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HomeScreen())),
+                        size: 190,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const HomeScreen(),
+                          ),
+                        ),
                       ),
                       Text(
                         "VOICE CORE • ${state.phase.name.toUpperCase()}",
