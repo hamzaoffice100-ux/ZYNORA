@@ -17,7 +17,7 @@ class ClaudeDatasource {
   String _apiKey;
   final String model;
   final http.Client _client;
-  final List> _history = [];
+  final List<Map<String, dynamic>> _history = [];
 
   bool get isConfigured => _apiKey.isNotEmpty;
 
