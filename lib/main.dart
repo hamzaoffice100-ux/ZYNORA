@@ -4,9 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/di/injector.dart';
 import 'core/theme/app_theme.dart';
 import 'features/assistant/presentation/bloc/assistant_bloc.dart';
+import 'features/security/presentation/screens/z_reactor_gate.dart';
 import 'features/assistant/domain/services/task_planner.dart';
 import 'features/assistant/domain/services/task_executor.dart';
-import 'features/modules/presentation/screens/module_hub_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -63,7 +63,7 @@ class SfcJarvisApp extends StatelessWidget {
         title: 'ZYNORA',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark,
-        home: const ModuleHubScreen(),
+        home: const ZReactorGate(),
       ),
     );
   }

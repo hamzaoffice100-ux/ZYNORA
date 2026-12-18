@@ -8,6 +8,7 @@ import '../../../widgets/reactor_widget.dart';
 
 import '../../../assistant/presentation/screens/home_screen.dart';
 import '../../../assistant/presentation/screens/provider_settings_screen.dart';
+import '../../../security/presentation/screens/security_settings_screen.dart';
 import 'researcher_screen.dart';
 import 'wikipedia_screen.dart';
 import 'cyber_lab_screen.dart';
@@ -53,6 +54,18 @@ class ModuleHubScreen extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const HomeScreen()),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Security Settings',
+            icon: const Icon(Icons.shield_rounded),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const SecuritySettingsScreen(),
+                ),
               );
             },
           ),

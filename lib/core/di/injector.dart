@@ -19,6 +19,8 @@ import '../../features/commands/device_action_service.dart';
 import '../../features/search/web_search_service.dart';
 import '../../features/voice/services/speech_service.dart';
 import '../../features/voice/services/tts_service.dart';
+import '../../features/security/services/biometric_service.dart';
+import '../../features/security/services/security_preferences.dart';
 
 /// Lightweight service locator wiring the whole dependency graph.
 class Injector {
@@ -50,6 +52,8 @@ class Injector {
   static late final TTSService ttsService;
   static late final WebSearchService webSearchService;
   static late final DeviceActionService deviceActionService;
+  static late final BiometricService biometricService;
+  static late final SecurityPreferences securityPreferences;
 
   static bool get isConfigured => aiRouter.activeProvider?.isConfigured ?? false;
 
@@ -263,5 +267,7 @@ class Injector {
     ttsService = TTSService();
     webSearchService = WebSearchService(repository: assistantRepository);
     deviceActionService = DeviceActionService();
+    biometricService = BiometricService();
+    securityPreferences = SecurityPreferences();
   }
 }

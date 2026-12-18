@@ -30,6 +30,7 @@ dependencies:
 
   # Secure API key storage and local persistence
   shared_preferences: ^2.2.3
+  local_auth: ^2.3.0
   flutter_secure_storage: ^10.3.4
 
   # File handling
