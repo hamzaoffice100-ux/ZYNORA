@@ -74,6 +74,11 @@ class FakeTTSService extends TTSService {
     speaking = false;
     if (!speakCompletion.isCompleted) speakCompletion.complete();
   }
+
+  @override
+  void dispose() {
+    speaking = false;
+  }
 }
 
 class FakeSearchService extends WebSearchService {
