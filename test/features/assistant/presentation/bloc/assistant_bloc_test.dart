@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sfc_jarvis/features/assistant/domain/repositories/assistant_repository.dart';
 import 'package:sfc_jarvis/features/assistant/domain/services/task_planner.dart';
@@ -26,6 +28,19 @@ class FakeRepository implements AssistantRepository {
 
 class FakeSpeechService extends SpeechService {
   int stopCalls = 0;
+  int listenCalls = 0;
+  final Completer<void> listenStarted = Completer<void>();
+
+  @override
+  Future<void> listen({
+    required SpeechResultCallback onResult,
+    required SpeechErrorCallback onError,
+    required SpeechStatusCallback onStatus,
+    bool partialResults = true,
+  }) async {
+    listenCalls++;
+    if (!listenStarted.isCompleted) listenStarted.complete();
+  }
 
   @override
   Future<void> stop() async {
@@ -35,10 +50,29 @@ class FakeSpeechService extends SpeechService {
 
 class FakeTTSService extends TTSService {
   int stopCalls = 0;
+  bool speaking = false;
+  final Completer<void> speakStarted = Completer<void>();
+  final Completer<void> speakCompletion = Completer<void>();
+
+  @override
+  bool get isSpeaking => speaking;
+
+  @override
+  String? get lastError => null;
+
+  @override
+  Future<void> speak(String text) async {
+    speaking = true;
+    if (!speakStarted.isCompleted) speakStarted.complete();
+    await speakCompletion.future;
+    speaking = false;
+  }
 
   @override
   Future<void> stop() async {
     stopCalls++;
+    speaking = false;
+    if (!speakCompletion.isCompleted) speakCompletion.complete();
   }
 }
 
@@ -49,7 +83,7 @@ class FakeSearchService extends WebSearchService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('AssistantBloc reset', () {
+  group('AssistantBloc', () {
     late FakeRepository repository;
     late FakeSpeechService speech;
     late FakeTTSService tts;
@@ -91,6 +125,35 @@ void main() {
       expect(bloc.state.interimTranscript, isEmpty);
       expect(bloc.state.messages, isEmpty);
       expect(bloc.state.taskPlan, isNull);
+    });
+
+    test('does not resume listening after hands-free is turned off during speech',
+        () async {
+      final handsFreeEnabled = bloc.stream.firstWhere(
+        (state) => state.handsFree,
+      );
+
+      bloc.add(const AssistantToggleHandsFree(true));
+      await handsFreeEnabled;
+      await speech.listenStarted.future;
+
+      bloc.add(const AssistantProcessCommand('hello'));
+      await tts.speakStarted.future;
+
+      final handsFreeDisabled = bloc.stream.firstWhere(
+        (state) =>
+            !state.handsFree && state.phase == AssistantPhase.idle,
+      );
+
+      bloc.add(const AssistantToggleHandsFree(false));
+      await handsFreeDisabled;
+
+      await Future<void>.delayed(Duration.zero);
+
+      expect(tts.stopCalls, 1);
+      expect(speech.listenCalls, 1);
+      expect(bloc.state.handsFree, isFalse);
+      expect(bloc.state.phase, AssistantPhase.idle);
     });
   });
 }

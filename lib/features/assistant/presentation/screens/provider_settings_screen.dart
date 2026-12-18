@@ -16,6 +16,34 @@ class ProviderSettingsScreen extends StatefulWidget {
 
 class _ProviderSettingsScreenState extends State<ProviderSettingsScreen> {
   bool _saving = false;
+  bool _fallbackEnabled = Injector.aiRouter.fallbackEnabled;
+
+  Future<void> _setFallback(bool enabled) async {
+    if (_saving) return;
+    final previous = _fallbackEnabled;
+    setState(() {
+      _saving = true;
+      _fallbackEnabled = enabled;
+    });
+    Injector.aiRouter.fallbackEnabled = enabled;
+    final saved = await Injector.saveFallbackPreference(enabled);
+    if (!saved) {
+      Injector.aiRouter.fallbackEnabled = previous;
+      if (mounted) setState(() => _fallbackEnabled = previous);
+    }
+    if (mounted) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(saved
+              ? enabled
+                  ? 'Provider fallback enabled and saved.'
+                  : 'Provider fallback disabled and saved.'
+              : 'Could not save fallback preference. Setting reverted.'),
+        ),
+      );
+    }
+  }
 
   Future<void> _selectProvider(AIProvider provider) async {
     if (_saving || !provider.isConfigured) return;
@@ -233,6 +261,19 @@ class _ProviderSettingsScreenState extends State<ProviderSettingsScreen> {
                   onTap: () => _selectProvider(provider),
                   onConfigure: () => _configureProvider(provider),
                 ),
+              const SizedBox(height: 20),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _fallbackEnabled,
+                onChanged: _saving ? null : _setFallback,
+                activeColor: JarvisColors.neonCyan,
+                title: const Text('Allow AI provider fallback'),
+                subtitle: const Text(
+                  'When the selected provider fails, ZYNORA may send your '
+                  'message to another configured provider. OFF keeps messages '
+                  'with the selected provider only.',
+                ),
+              ),
               const SizedBox(height: 16),
               const Text(
                 'API keys are stored securely on this device. A saved key '

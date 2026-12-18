@@ -17,6 +17,7 @@ Future<void> main() async {
     await Injector.loadSavedProviderApiKeys();
 
     final restored = await Injector.restoreActiveProvider();
+    await Injector.restoreFallbackPreference();
 
     if (!restored && Injector.aiRouter.activeProvider == null) {
       for (final provider in Injector.aiRouter.providers) {

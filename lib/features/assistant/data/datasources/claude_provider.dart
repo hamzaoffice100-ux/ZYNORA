@@ -34,6 +34,6 @@ class ClaudeProvider implements AIProvider {
 
   @override
   void resetConversation() {
-    // Claude datasource currently has no persistent session.
+    _datasource.resetSession();
   }
 }

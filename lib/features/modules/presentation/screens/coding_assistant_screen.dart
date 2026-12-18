@@ -313,7 +313,7 @@ Instructions:
     });
 
     try {
-      final response = await Injector.aiRouter.sendMessage(prompt);
+      final response = await Injector.aiRouter.sendMessageUsingActiveProvider(prompt);
 
       if (!mounted) return;
       final cleanedResponse = response.trim();

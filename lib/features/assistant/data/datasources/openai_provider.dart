@@ -34,6 +34,6 @@ class OpenAIProvider implements AIProvider {
 
   @override
   void resetConversation() {
-    // OpenAI datasource currently has no persistent session.
+    _datasource.resetSession();
   }
 }

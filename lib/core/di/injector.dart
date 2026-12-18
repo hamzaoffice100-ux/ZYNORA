@@ -28,6 +28,7 @@ class Injector {
 
   static const String apiKeyPrefKey = GeminiDatasource.prefKeyName;
   static const String activeProviderPrefKey = 'active_ai_provider';
+  static const String fallbackPrefKey = 'ai_provider_fallback_enabled';
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
   static const Map<String, String> _providerKeyNames = {
     'gemini': 'provider_api_key_gemini',
@@ -78,6 +79,24 @@ class Injector {
       return aiRouter.selectProvider(providerId);
     } catch (_) {
       return false;
+    }
+  }
+
+  static Future<bool> saveFallbackPreference(bool enabled) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return await prefs.setBool(fallbackPrefKey, enabled);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> restoreFallbackPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      aiRouter.fallbackEnabled = prefs.getBool(fallbackPrefKey) ?? false;
+    } catch (_) {
+      aiRouter.fallbackEnabled = false;
     }
   }
 

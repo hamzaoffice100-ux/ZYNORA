@@ -177,6 +177,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
       emit(_copyWith(handsFree: true));
       add(const AssistantStartListening());
     } else {
+      _taskGeneration++;
       _listenGeneration++;
       await _speech.stop();
       await _tts.stop();
@@ -237,6 +238,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     AssistantSpeechError event,
     Emitter<AssistantState> emit,
   ) async {
+    _taskGeneration++;
     _listenGeneration++;
     await _speech.stop();
     emit(_copyWith(
@@ -251,6 +253,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     AssistantStopListening event,
     Emitter<AssistantState> emit,
   ) async {
+    _taskGeneration++;
     _listenGeneration++;
     await _speech.stop();
     emit(_copyWith(
@@ -281,6 +284,7 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     Emitter<AssistantState> emit,
   ) async {
     final command = event.command.trim();
+    final taskGeneration = ++_taskGeneration;
 
     // Empty command (e.g., recognition error): recover gracefully.
     if (command.isEmpty) {
@@ -288,7 +292,6 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
       return;
     }
 
-    final taskGeneration = ++_taskGeneration;
     _listenGeneration++;
     await _speech.stop();
     emit(_copyWith(
@@ -325,17 +328,20 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
       switch (parsed.type) {
         case IntentType.deviceAction:
           final result = await _actions.execute(parsed.payload);
+          if (emit.isDone || _taskGeneration != taskGeneration) return;
           await _respond(result.spokenReply, emit);
           break;
 
         case IntentType.webSearch:
           final result = await _search.search(parsed.payload);
+          if (emit.isDone || _taskGeneration != taskGeneration) return;
           await _respond(result.summary, emit);
           break;
 
         case IntentType.conversation:
         case IntentType.unknown:
           final reply = await _repository.sendMessage(parsed.payload);
+          if (emit.isDone || _taskGeneration != taskGeneration) return;
           await _respond(reply, emit);
           break;
       }
@@ -404,12 +410,15 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     Emitter<AssistantState> emit, {
     bool isError = false,
   }) async {
+    final generation = _taskGeneration;
+    if (emit.isDone) return;
     emit(_copyWith(
       phase: AssistantPhase.speaking,
       messages: [...state.messages, ChatMessage.jarvis(reply)],
       errorMessage: isError ? reply : null,
     ));
     await _tts.speak(reply);
+    if (emit.isDone || _taskGeneration != generation) return;
 
     final speechError = _tts.lastError;
     if (speechError != null) {
@@ -429,11 +438,14 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
     String text,
     Emitter<AssistantState> emit,
   ) async {
+    final generation = _taskGeneration;
+    if (emit.isDone) return;
     emit(_copyWith(
       phase: AssistantPhase.speaking,
       messages: [...state.messages, ChatMessage.jarvis(text)],
     ));
     await _tts.speak(text);
+    if (emit.isDone || _taskGeneration != generation) return;
 
     final speechError = _tts.lastError;
     if (speechError != null) {

@@ -34,6 +34,6 @@ class DeepSeekProvider implements AIProvider {
 
   @override
   void resetConversation() {
-    // DeepSeek datasource currently has no persistent session.
+    _datasource.resetSession();
   }
 }
