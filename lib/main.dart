@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/di/injector.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/hud_theme_store.dart';
 import 'features/assistant/presentation/bloc/assistant_bloc.dart';
 import 'features/security/presentation/screens/z_reactor_gate.dart';
 import 'features/assistant/domain/services/task_planner.dart';
@@ -10,6 +11,7 @@ import 'features/assistant/domain/services/task_executor.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await HudThemeStore.load();
 
   Injector.initialize();
 

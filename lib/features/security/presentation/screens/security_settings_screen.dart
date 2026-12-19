@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/di/injector.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/services/welcome_greeting_store.dart';
+import '../../../../core/theme/hud_theme_store.dart';
 
 class SecuritySettingsScreen extends StatefulWidget {
   const SecuritySettingsScreen({super.key});
@@ -16,10 +18,72 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   bool _loading = true;
   bool _loadFailed = false;
 
+  bool _welcomeEnabled = true;
+  bool _welcomeLoaded = false;
+  int _selectedGreeting = 0;
+  final TextEditingController _welcomeNameController = TextEditingController();
+  final List<TextEditingController> _greetingControllers = [];
+
   @override
   void initState() {
     super.initState();
     _loadSetting();
+    _loadWelcomeSettings();
+  }
+
+  @override
+  void dispose() {
+    _welcomeNameController.dispose();
+    for (final controller in _greetingControllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _loadWelcomeSettings() async {
+    try {
+      final settings = await WelcomeGreetingStore.load();
+      if (!mounted) return;
+
+      _welcomeEnabled = settings['enabled'] as bool;
+      _selectedGreeting = settings['selected'] as int;
+      _welcomeNameController.text = settings['name'] as String;
+
+      final templates = settings['templates'] as List<String>;
+      for (final template in templates.take(5)) {
+        _greetingControllers.add(TextEditingController(text: template));
+      }
+      while (_greetingControllers.length < 5) {
+        _greetingControllers.add(
+          TextEditingController(
+            text: WelcomeGreetingStore.defaults[_greetingControllers.length],
+          ),
+        );
+      }
+      _welcomeLoaded = true;
+      setState(() {});
+    } catch (error) {
+      debugPrint('Welcome settings load failed: $error');
+      if (!mounted) return;
+
+      _welcomeEnabled = true;
+      _selectedGreeting = 0;
+      _welcomeNameController.clear();
+
+      for (final controller in _greetingControllers) {
+        controller.dispose();
+      }
+      _greetingControllers
+        ..clear()
+        ..addAll(
+          WelcomeGreetingStore.defaults.map(
+            (template) => TextEditingController(text: template),
+          ),
+        );
+
+      setState(() => _welcomeLoaded = true);
+      _showMessage('Could not load saved greetings. Default greetings are available.');
+    }
   }
 
   Future<void> _loadSetting() async {
@@ -89,6 +153,43 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
+  }
+
+  Future<void> _saveWelcomeSettings() async {
+    try {
+      await WelcomeGreetingStore.save(
+        enabled: _welcomeEnabled,
+        name: _welcomeNameController.text,
+        selected: _selectedGreeting,
+        templates: _greetingControllers.map((c) => c.text).toList(),
+      );
+      if (mounted) _showMessage('Welcome settings saved.');
+    } catch (_) {
+      if (mounted) _showMessage('Could not save welcome settings.');
+    }
+  }
+
+  Future<void> _previewGreeting() async {
+    if (!_welcomeLoaded || _greetingControllers.isEmpty) return;
+
+    final index = _selectedGreeting.clamp(
+      0,
+      _greetingControllers.length - 1,
+    ).toInt();
+    final greeting = WelcomeGreetingStore.buildGreeting(
+      name: _welcomeNameController.text,
+      template: _greetingControllers[index].text,
+    );
+
+    if (greeting.isEmpty) {
+      _showMessage('Enter a greeting before previewing your voice.');
+      return;
+    }
+
+    await Injector.ttsService.speak(greeting);
+    if (mounted && Injector.ttsService.lastError != null) {
+      _showMessage(Injector.ttsService.lastError!);
+    }
   }
 
   @override
@@ -167,7 +268,138 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 28),
+              const Text('HUD APPEARANCE', style: TextStyle(
+                color: JarvisColors.neonCyan,
+                letterSpacing: 2,
+                fontWeight: FontWeight.bold,
+              )),
+              const SizedBox(height: 8),
+              const Text(
+                'Choose the reactor design used across ZYNORA.',
+                style: TextStyle(color: JarvisColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              ValueListenableBuilder<int>(
+                valueListenable: HudThemeStore.selected,
+                builder: (context, selected, _) => Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(HudThemeStore.names.length, (index) {
+                    return ChoiceChip(
+                      label: Text(HudThemeStore.names[index]),
+                      selected: selected == index,
+                      onSelected: (_) => HudThemeStore.save(index),
+                      selectedColor: JarvisColors.neonCyan.withValues(alpha: 0.2),
+                      side: BorderSide(
+                        color: selected == index
+                            ? JarvisColors.neonCyan
+                            : JarvisColors.neonBlue.withValues(alpha: 0.3),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+              const SizedBox(height: 28),
+              const Text(
+                'WELCOME EXPERIENCE',
+                style: TextStyle(
+                  color: JarvisColors.neonCyan,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Personalize the spoken greeting when ZYNORA Command Center opens.',
+                style: TextStyle(color: JarvisColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              if (!_welcomeLoaded)
+                const Center(child: CircularProgressIndicator())
+              else ...[
+                Card(
+                  color: JarvisColors.surface,
+                  child: SwitchListTile(
+                    value: _welcomeEnabled,
+                    activeThumbColor: JarvisColors.neonCyan,
+                    title: const Text('Welcome Voice'),
+                    subtitle: const Text('Play a spoken greeting when the Command Center opens.'),
+                    onChanged: (value) => setState(() => _welcomeEnabled = value),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _welcomeNameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Your name',
+                    hintText: 'Example: Hamza',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'CHOOSE AND EDIT YOUR GREETING',
+                  style: TextStyle(
+                    color: JarvisColors.neonCyan,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (int i = 0; i < 5; i++)
+                  Card(
+                    color: JarvisColors.surface,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        children: [
+                          RadioListTile<int>(
+                            value: i,
+                            groupValue: _selectedGreeting,
+                            activeColor: JarvisColors.neonCyan,
+                            title: Text('Greeting ${i + 1}'),
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _selectedGreeting = value);
+                              }
+                            },
+                          ),
+                          TextField(
+                            controller: _greetingControllers[i],
+                            maxLines: 2,
+                            decoration: const InputDecoration(
+                              hintText: 'Use {name} for your name',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _previewGreeting,
+                        icon: const Icon(Icons.volume_up_rounded),
+                        label: const Text('PREVIEW VOICE'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _saveWelcomeSettings,
+                        icon: const Icon(Icons.save_rounded),
+                        label: const Text('SAVE'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 22),
               const Text(
                 'SECURITY INFORMATION',
                 style: TextStyle(

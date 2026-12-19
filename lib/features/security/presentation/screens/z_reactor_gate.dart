@@ -201,6 +201,7 @@ class _ZReactorGateState extends State<ZReactorGate>
   }
 }
 
+
 class _ReactorPainter extends CustomPainter {
   _ReactorPainter(this.progress);
 
@@ -208,54 +209,80 @@ class _ReactorPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
+    final c = Offset(size.width / 2, size.height / 2);
+    final pulse = 0.5 + 0.5 * math.sin(progress * math.pi * 2);
+    final cyan = JarvisColors.neonCyan;
+    final blue = JarvisColors.neonBlue;
+
+    final glow = Paint()
+      ..color = cyan.withValues(alpha: 0.035 + pulse * 0.035)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 32);
+    canvas.drawCircle(c, 112 + pulse * 9, glow);
+
     final rings = [
-      (radius: 137.0, width: 2.5, opacity: 0.75),
-      (radius: 119.0, width: 4.0, opacity: 0.55),
-      (radius: 99.0, width: 2.0, opacity: 0.85),
+      (r: 139.0, w: 1.5, a: 0.45, speed: -1.0),
+      (r: 126.0, w: 3.0, a: 0.8, speed: 1.0),
+      (r: 111.0, w: 1.2, a: 0.55, speed: -0.7),
+      (r: 96.0, w: 2.5, a: 0.85, speed: 0.8),
+      (r: 82.0, w: 1.2, a: 0.45, speed: -1.2),
+      (r: 72.0, w: 2.0, a: 0.65, speed: 1.3),
+      (r: 58.0, w: 1.0, a: 0.4, speed: -0.9),
     ];
 
     for (var i = 0; i < rings.length; i++) {
       final ring = rings[i];
-      final rect = Rect.fromCircle(center: center, radius: ring.radius);
-      final paint = Paint()
+      final rect = Rect.fromCircle(center: c, radius: ring.r);
+      final base = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = ring.width
+        ..strokeWidth = ring.w
+        ..color = cyan.withValues(alpha: 0.12);
+      canvas.drawCircle(c, ring.r, base);
+
+      final arc = Paint()
+        ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..color = JarvisColors.neonCyan.withValues(alpha: ring.opacity);
+        ..strokeWidth = ring.w + (i.isEven ? 1.0 : 0.0)
+        ..color = (i.isEven ? cyan : blue).withValues(alpha: ring.a);
+      final angle = progress * math.pi * 2 * ring.speed + i * 0.8;
+      canvas.drawArc(rect, angle, math.pi * (0.55 + (i % 3) * 0.22), false, arc);
+      canvas.drawArc(rect, angle + math.pi, math.pi * 0.16, false, arc);
+    }
 
-      canvas.drawArc(
-        rect,
-        progress * 2 * math.pi + i * 1.2,
-        math.pi * 1.55,
-        false,
-        paint,
-      );
-
-      final glow = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = ring.width + 7
-        ..color = JarvisColors.neonBlue.withValues(alpha: 0.07);
-
-      canvas.drawArc(
-        rect,
-        progress * 2 * math.pi + i * 1.2,
-        math.pi * 1.55,
-        false,
-        glow,
+    final ticks = Paint()
+      ..color = cyan.withValues(alpha: 0.55)
+      ..strokeWidth = 1.5;
+    for (var i = 0; i < 48; i++) {
+      final angle = i * math.pi * 2 / 48;
+      final inner = 143.0;
+      final outer = i % 4 == 0 ? 151.0 : 146.0;
+      canvas.drawLine(
+        c + Offset(math.cos(angle) * inner, math.sin(angle) * inner),
+        c + Offset(math.cos(angle) * outer, math.sin(angle) * outer),
+        ticks,
       );
     }
 
-    final centerGlow = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = JarvisColors.neonCyan.withValues(alpha: 0.2);
+    final particlePaint = Paint()..style = PaintingStyle.fill;
+    for (var i = 0; i < 12; i++) {
+      final angle = progress * math.pi * 2 + i * math.pi / 6;
+      final radius = 119.0 + 5 * math.sin(progress * math.pi * 4 + i);
+      particlePaint.color = cyan.withValues(alpha: 0.45 + pulse * 0.45);
+      canvas.drawCircle(
+        c + Offset(math.cos(angle) * radius, math.sin(angle) * radius),
+        i % 3 == 0 ? 3.0 : 1.8,
+        particlePaint,
+      );
+    }
 
-    canvas.drawCircle(center, 82, centerGlow);
+    final core = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = cyan.withValues(alpha: 0.3 + pulse * 0.3);
+    canvas.drawCircle(c, 48 + pulse * 3, core);
+    canvas.drawCircle(c, 42, core..color = blue.withValues(alpha: 0.35));
   }
 
   @override
-  bool shouldRepaint(covariant _ReactorPainter oldDelegate) {
-    return oldDelegate.progress != progress;
-  }
+  bool shouldRepaint(covariant _ReactorPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }

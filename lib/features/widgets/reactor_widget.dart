@@ -4,19 +4,19 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../assistant/presentation/bloc/assistant_bloc.dart';
-import 'holographic_avatar_widget.dart';
 
-/// Unified animated ZYNORA reactor with a holographic face.
 class ReactorWidget extends StatefulWidget {
   final AssistantPhase phase;
   final VoidCallback onTap;
   final double size;
+  final int themeIndex;
 
   const ReactorWidget({
     super.key,
     required this.phase,
     required this.onTap,
     this.size = 220,
+    this.themeIndex = 0,
   });
 
   @override
@@ -30,7 +30,6 @@ class _ReactorWidgetState extends State<ReactorWidget>
   Color get _phaseColor {
     switch (widget.phase) {
       case AssistantPhase.idle:
-        return JarvisColors.neonCyan;
       case AssistantPhase.listening:
         return JarvisColors.neonCyan;
       case AssistantPhase.processing:
@@ -54,12 +53,10 @@ class _ReactorWidgetState extends State<ReactorWidget>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _syncMotionPreference();
+    _syncMotion();
   }
 
-  void _syncMotionPreference() {
-    if (!mounted) return;
-
+  void _syncMotion() {
     if (MediaQuery.of(context).disableAnimations) {
       _controller.stop();
       _controller.value = 0;
@@ -90,29 +87,16 @@ class _ReactorWidgetState extends State<ReactorWidget>
           child: AnimatedBuilder(
             animation: _controller,
             builder: (context, child) {
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      size: Size.square(diameter),
-                      painter: _ReactorPainter(
-                        progress: _controller.value,
-                        color: _phaseColor,
-                        phase: widget.phase,
-                      ),
-                    ),
-                  ),
-                  child!,
-                ],
+              return CustomPaint(
+                size: Size.square(diameter),
+                painter: _HudPainter(
+                  progress: _controller.value,
+                  color: _phaseColor,
+                  phase: widget.phase,
+                  themeIndex: widget.themeIndex.clamp(0, 9).toInt(),
+                ),
               );
             },
-            child: IgnorePointer(
-              child: HolographicAvatarWidget(
-                phase: widget.phase.name,
-                size: widget.size * 0.70,
-              ),
-            ),
           ),
         ),
       ),
@@ -120,22 +104,24 @@ class _ReactorWidgetState extends State<ReactorWidget>
   }
 }
 
-class _ReactorPainter extends CustomPainter {
+class _HudPainter extends CustomPainter {
   final double progress;
   final Color color;
   final AssistantPhase phase;
+  final int themeIndex;
 
-  const _ReactorPainter({
+  const _HudPainter({
     required this.progress,
     required this.color,
     required this.phase,
+    required this.themeIndex,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2;
-    final rotation = progress * math.pi * 2;
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = math.min(size.width, size.height) * 0.47;
+    final angle = progress * math.pi * 2;
 
     final intensity = switch (phase) {
       AssistantPhase.idle => 0.48,
@@ -145,132 +131,324 @@ class _ReactorPainter extends CustomPainter {
       AssistantPhase.error => 0.65,
     };
 
-    final pulse = 0.92 + 0.08 * math.sin(rotation * 2);
+    final pulse = 0.92 + 0.08 * math.sin(angle * 2);
 
-    // Soft energy field behind the holographic face.
     canvas.drawCircle(
-      center,
-      radius * 0.39 * pulse,
+      c,
+      r * 0.40 * pulse,
       Paint()
         ..shader = RadialGradient(
           colors: [
-            color.withValues(alpha: 0.18 * intensity),
-            color.withValues(alpha: 0.055 * intensity),
+            color.withValues(alpha: 0.19 * intensity),
+            color.withValues(alpha: 0.045 * intensity),
             Colors.transparent,
           ],
-        ).createShader(
-          Rect.fromCircle(center: center, radius: radius * 0.39),
-        ),
+        ).createShader(Rect.fromCircle(center: c, radius: r * 0.42)),
     );
 
-    // Outer reactor boundary.
+    switch (themeIndex) {
+      case 0:
+        _arcReactor(canvas, c, r, angle, intensity);
+      case 1:
+        _classic(canvas, c, r, angle, intensity);
+      case 2:
+        _cyberpunk(canvas, c, r, angle, intensity);
+      case 3:
+        _holographic(canvas, c, r, angle, intensity);
+      case 4:
+        _scanner(canvas, c, r, angle, intensity);
+      case 5:
+        _tactical(canvas, c, r, angle, intensity);
+      case 6:
+        _glass(canvas, c, r, angle, intensity);
+      case 7:
+        _orbital(canvas, c, r, angle, intensity);
+      case 8:
+        _neural(canvas, c, r, angle, intensity);
+      case 9:
+        _stark(canvas, c, r, angle, intensity);
+    }
+
+    // Shared phase indicator at the center.
     canvas.drawCircle(
-      center,
-      radius * 0.475,
-      Paint()
-        ..color = color.withValues(alpha: 0.24)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
+      c,
+      r * 0.105 * pulse,
+      Paint()..color = color.withValues(alpha: 0.13 * intensity),
     );
+    canvas.drawCircle(
+      c,
+      r * 0.055,
+      Paint()
+        ..color = color.withValues(alpha: intensity)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+    );
+    canvas.drawCircle(
+      c,
+      r * 0.027,
+      Paint()..color = color,
+    );
+  }
 
-    // Fine rotating calibration ticks.
-    for (var i = 0; i < 72; i++) {
-      final angle = (i / 72) * math.pi * 2 + rotation * 0.12;
-      final major = i % 6 == 0;
-      final innerRadius = radius * (major ? 0.435 : 0.452);
-      final outerRadius = radius * 0.475;
-
-      final start = Offset(
-        center.dx + math.cos(angle) * innerRadius,
-        center.dy + math.sin(angle) * innerRadius,
-      );
-      final end = Offset(
-        center.dx + math.cos(angle) * outerRadius,
-        center.dy + math.sin(angle) * outerRadius,
-      );
-
-      canvas.drawLine(
-        start,
-        end,
+  void _arcReactor(Canvas canvas, Offset c, double r, double a, double k) {
+    for (var i = 0; i < 7; i++) {
+      final radius = r * (0.19 + i * 0.047);
+      canvas.drawCircle(
+        c,
+        radius,
         Paint()
-          ..color = color.withValues(
-            alpha: major ? 0.85 * intensity : 0.32 * intensity,
-          )
-          ..strokeWidth = major ? 2.0 : 0.8
-          ..strokeCap = StrokeCap.round,
+          ..color = color.withValues(alpha: (0.25 + i * 0.08) * k)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = i.isEven ? 2.4 : 1.0,
       );
     }
 
-    // Seven segmented outer energy arcs.
-    final outerRect = Rect.fromCircle(
-      center: center,
-      radius: radius * 0.405,
-    );
-
-    for (var i = 0; i < 7; i++) {
-      final start = rotation * -0.55 + i * (math.pi * 2 / 7);
+    for (var i = 0; i < 6; i++) {
+      final rect = Rect.fromCircle(center: c, radius: r * (0.34 + i * 0.018));
       canvas.drawArc(
-        outerRect,
-        start,
-        math.pi * 0.19,
+        rect,
+        a * (i.isEven ? 1 : -1) + i,
+        math.pi * 0.32,
         false,
         Paint()
-          ..color = color.withValues(
-            alpha: (i % 2 == 0 ? 0.95 : 0.48) * intensity,
-          )
+          ..color = color.withValues(alpha: k)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = i % 2 == 0 ? 3.0 : 1.8
-          ..strokeCap = StrokeCap.round,
+          ..strokeWidth = 3,
       );
     }
 
-    // Inner counter-rotating energy arcs.
-    final innerRect = Rect.fromCircle(
-      center: center,
-      radius: radius * 0.355,
-    );
+    _ticks(canvas, c, r, a, k, 72);
+    _nodes(canvas, c, r * 0.43, a, 6, k);
+  }
+
+  void _classic(Canvas canvas, Offset c, double r, double a, double k) {
+    final p = Paint()
+      ..color = color.withValues(alpha: 0.65 * k)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3;
+
+    canvas.drawCircle(c, r * 0.39, p);
+    canvas.drawCircle(c, r * 0.29, p);
+    canvas.drawLine(Offset(c.dx - r * 0.48, c.dy),
+        Offset(c.dx + r * 0.48, c.dy), p);
+    canvas.drawLine(Offset(c.dx, c.dy - r * 0.48),
+        Offset(c.dx, c.dy + r * 0.48), p);
 
     for (var i = 0; i < 4; i++) {
-      canvas.drawArc(
-        innerRect,
-        -rotation + i * math.pi / 2,
-        math.pi * 0.30,
-        false,
+      final t = a + i * math.pi / 2;
+      final point = Offset(c.dx + math.cos(t) * r * 0.39,
+          c.dy + math.sin(t) * r * 0.39);
+      canvas.drawCircle(point, 4, Paint()..color = color);
+    }
+    _ticks(canvas, c, r, -a * 0.2, k, 48);
+  }
+
+  void _cyberpunk(Canvas canvas, Offset c, double r, double a, double k) {
+    for (var ring = 0; ring < 3; ring++) {
+      final path = Path();
+      final rr = r * (0.25 + ring * 0.105);
+      for (var i = 0; i < 6; i++) {
+        final t = a * (ring.isEven ? 1 : -1) + i * math.pi / 3;
+        final point = Offset(c.dx + math.cos(t) * rr,
+            c.dy + math.sin(t) * rr);
+        if (i == 0) {
+          path.moveTo(point.dx, point.dy);
+        } else {
+          path.lineTo(point.dx, point.dy);
+        }
+      }
+      path.close();
+      canvas.drawPath(
+        path,
         Paint()
-          ..color = color.withValues(alpha: 0.48 * intensity)
+          ..color = color.withValues(alpha: k)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+    _nodes(canvas, c, r * 0.43, a, 6, k);
+  }
+
+  void _holographic(Canvas canvas, Offset c, double r, double a, double k) {
+    for (var i = 0; i < 5; i++) {
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(a * (i.isEven ? 1 : -1) + i * 0.3);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: r * (0.55 + i * 0.06),
+          height: r * (0.23 + i * 0.025),
+        ),
+        Paint()
+          ..color = color.withValues(alpha: k * 0.65)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
+      canvas.restore();
     }
+    canvas.drawCircle(c, r * 0.37, Paint()
+      ..color = color.withValues(alpha: 0.4 * k)
+      ..style = PaintingStyle.stroke);
+  }
 
-    // Four luminous reactor nodes.
+  void _scanner(Canvas canvas, Offset c, double r, double a, double k) {
+    final p = Paint()
+      ..color = color.withValues(alpha: k)
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke;
+    final rr = r * 0.42;
     for (var i = 0; i < 4; i++) {
-      final angle = rotation * 0.25 + i * math.pi / 2;
-      final point = Offset(
-        center.dx + math.cos(angle) * radius * 0.455,
-        center.dy + math.sin(angle) * radius * 0.455,
-      );
+      final t = i * math.pi / 2;
+      canvas.save();
+      canvas.translate(c.dx + math.cos(t) * rr,
+          c.dy + math.sin(t) * rr);
+      canvas.rotate(t + math.pi / 2);
+      canvas.drawLine(Offset(-r * 0.12, 0), Offset(r * 0.12, 0), p);
+      canvas.drawLine(Offset(-r * 0.12, 0), Offset(-r * 0.12, r * 0.1), p);
+      canvas.restore();
+    }
+    final scanY = c.dy + math.sin(a) * r * 0.3;
+    canvas.drawLine(Offset(c.dx - r * 0.34, scanY),
+        Offset(c.dx + r * 0.34, scanY),
+        Paint()..color = color.withValues(alpha: k * 0.75)..strokeWidth = 2);
+    canvas.drawCircle(c, r * 0.3, p);
+  }
 
-      canvas.drawCircle(
-        point,
-        5,
+  void _tactical(Canvas canvas, Offset c, double r, double a, double k) {
+    _ticks(canvas, c, r, a, k, 36);
+    for (var i = 0; i < 3; i++) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r * (0.22 + i * 0.09)),
+        a * (i.isEven ? 1 : -1) + i,
+        math.pi * 0.75,
+        false,
         Paint()
-          ..color = color.withValues(alpha: 0.24)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+          ..color = color.withValues(alpha: k)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4 - i,
       );
+    }
+    _nodes(canvas, c, r * 0.43, -a, 4, k);
+  }
 
+  void _glass(Canvas canvas, Offset c, double r, double a, double k) {
+    for (var i = 0; i < 4; i++) {
       canvas.drawCircle(
-        point,
-        2.2,
-        Paint()..color = color.withValues(alpha: intensity),
+        c,
+        r * (0.17 + i * 0.09),
+        Paint()
+          ..color = color.withValues(alpha: k * (0.25 + i * 0.12))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5,
+      );
+    }
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: r * 0.43),
+      a,
+      math.pi * 1.4,
+      false,
+      Paint()
+        ..color = color.withValues(alpha: k)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5,
+    );
+  }
+
+  void _orbital(Canvas canvas, Offset c, double r, double a, double k) {
+    for (var i = 0; i < 3; i++) {
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(a * (i.isEven ? 1 : -1) + i * math.pi / 3);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: r * 0.88,
+          height: r * (0.25 + i * 0.08),
+        ),
+        Paint()
+          ..color = color.withValues(alpha: k * 0.8)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.7,
+      );
+      canvas.restore();
+    }
+    _nodes(canvas, c, r * 0.43, a, 3, k);
+  }
+
+  void _neural(Canvas canvas, Offset c, double r, double a, double k) {
+    final points = <Offset>[];
+    for (var i = 0; i < 12; i++) {
+      final t = a + i * math.pi / 6;
+      points.add(Offset(c.dx + math.cos(t) * r * 0.38,
+          c.dy + math.sin(t) * r * 0.38));
+    }
+    final p = Paint()
+      ..color = color.withValues(alpha: 0.5 * k)
+      ..strokeWidth = 1.3;
+    for (var i = 0; i < points.length; i++) {
+      canvas.drawLine(points[i], points[(i + 3) % points.length], p);
+      canvas.drawCircle(points[i], 3, Paint()..color = color);
+    }
+    canvas.drawCircle(c, r * 0.23, Paint()
+      ..color = color.withValues(alpha: 0.5 * k)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2);
+  }
+
+  void _stark(Canvas canvas, Offset c, double r, double a, double k) {
+    final p = Paint()
+      ..color = color.withValues(alpha: k)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    canvas.drawCircle(c, r * 0.42, p);
+    canvas.drawCircle(c, r * 0.34, p..strokeWidth = 1);
+    for (var i = 0; i < 8; i++) {
+      final t = a + i * math.pi / 4;
+      final start = Offset(c.dx + math.cos(t) * r * 0.25,
+          c.dy + math.sin(t) * r * 0.25);
+      final end = Offset(c.dx + math.cos(t) * r * 0.44,
+          c.dy + math.sin(t) * r * 0.44);
+      canvas.drawLine(start, end, p);
+    }
+    _ticks(canvas, c, r, -a, k, 64);
+  }
+
+  void _ticks(Canvas canvas, Offset c, double r, double a,
+      double k, int count) {
+    for (var i = 0; i < count; i++) {
+      final t = i * math.pi * 2 / count + a;
+      final major = i % 6 == 0;
+      final inner = r * (major ? 0.39 : 0.415);
+      final outer = r * 0.45;
+      canvas.drawLine(
+        Offset(c.dx + math.cos(t) * inner, c.dy + math.sin(t) * inner),
+        Offset(c.dx + math.cos(t) * outer, c.dy + math.sin(t) * outer),
+        Paint()
+          ..color = color.withValues(
+              alpha: (major ? 0.85 : 0.3) * k)
+          ..strokeWidth = major ? 2 : 0.8,
       );
     }
   }
 
+  void _nodes(Canvas canvas, Offset c, double radius,
+      double a, int count, double k) {
+    for (var i = 0; i < count; i++) {
+      final t = a + i * math.pi * 2 / count;
+      final point = Offset(c.dx + math.cos(t) * radius,
+          c.dy + math.sin(t) * radius);
+      canvas.drawCircle(point, 5, Paint()
+        ..color = color.withValues(alpha: 0.25 * k)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+      canvas.drawCircle(point, 2.2, Paint()..color = color);
+    }
+  }
+
   @override
-  bool shouldRepaint(covariant _ReactorPainter oldDelegate) {
+  bool shouldRepaint(covariant _HudPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.color != color ||
-        oldDelegate.phase != phase;
+        oldDelegate.phase != phase ||
+        oldDelegate.themeIndex != themeIndex;
   }
 }

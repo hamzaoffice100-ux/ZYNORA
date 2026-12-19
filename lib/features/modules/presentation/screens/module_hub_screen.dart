@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hud_theme_store.dart';
 import '../../../../core/di/injector.dart';
+import '../../../../core/services/welcome_greeting_store.dart';
 import '../../../assistant/presentation/bloc/assistant_bloc.dart';
 import '../../../widgets/reactor_widget.dart';
 
@@ -17,8 +19,45 @@ import 'self_evolution_screen.dart';
 import 'coding_assistant_screen.dart';
 import 'module_workspace_screen.dart';
 
-class ModuleHubScreen extends StatelessWidget {
+class ModuleHubScreen extends StatefulWidget {
   const ModuleHubScreen({super.key});
+
+  @override
+  State<ModuleHubScreen> createState() => _ModuleHubScreenState();
+}
+
+class _ModuleHubScreenState extends State<ModuleHubScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _playWelcomeGreeting();
+    });
+  }
+
+  Future<void> _playWelcomeGreeting() async {
+    try {
+      final settings = await WelcomeGreetingStore.load();
+      if (!mounted || settings['enabled'] != true) return;
+
+      final templates = settings['templates'] as List<String>;
+      if (templates.isEmpty) return;
+
+      final selected = (settings['selected'] as int)
+          .clamp(0, templates.length - 1)
+          .toInt();
+      final greeting = WelcomeGreetingStore.buildGreeting(
+        name: settings['name'] as String,
+        template: templates[selected],
+      );
+
+      if (greeting.isNotEmpty) {
+        await Injector.ttsService.speak(greeting);
+      }
+    } catch (error) {
+      debugPrint('Welcome greeting failed: $error');
+    }
+  }
 
   static const List<_Module> modules = [
     _Module('Cyber Lab', Icons.security_rounded, 'Cybersecurity learning'),
@@ -207,13 +246,17 @@ class ModuleHubScreen extends StatelessWidget {
                   builder: (context, state) => Column(
                     children: [
                       const SizedBox(height: 12),
-                      ReactorWidget(
-                        phase: state.phase,
-                        size: 190,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const HomeScreen(),
+                      ValueListenableBuilder<int>(
+                        valueListenable: HudThemeStore.selected,
+                        builder: (context, themeIndex, _) => ReactorWidget(
+                          phase: state.phase,
+                          size: 190,
+                          themeIndex: themeIndex,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const HomeScreen(),
+                            ),
                           ),
                         ),
                       ),

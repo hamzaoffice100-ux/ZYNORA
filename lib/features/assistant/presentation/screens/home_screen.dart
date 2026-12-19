@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/injector.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hud_theme_store.dart';
 import '../../../widgets/message_bubble.dart';
 import '../../../widgets/reactor_widget.dart';
 import '../../domain/entities/task_entities.dart';
@@ -459,20 +460,24 @@ class _OrbSection extends StatelessWidget {
 
         return Column(
           children: [
-            ReactorWidget(
-              phase: state.phase,
-              size: reactorSize,
-              onTap: () {
-                if (state.phase == AssistantPhase.listening) {
-                  context
-                      .read<AssistantBloc>()
-                      .add(const AssistantStopListening());
-                } else {
-                  context
-                      .read<AssistantBloc>()
-                      .add(const AssistantStartListening());
-                }
-              },
+            ValueListenableBuilder<int>(
+              valueListenable: HudThemeStore.selected,
+              builder: (context, themeIndex, _) => ReactorWidget(
+                phase: state.phase,
+                size: reactorSize,
+                themeIndex: themeIndex,
+                onTap: () {
+                  if (state.phase == AssistantPhase.listening) {
+                    context
+                        .read<AssistantBloc>()
+                        .add(const AssistantStopListening());
+                  } else {
+                    context
+                        .read<AssistantBloc>()
+                        .add(const AssistantStartListening());
+                  }
+                },
+              ),
             ),
             const SizedBox(height: 4),
             AnimatedSwitcher(
