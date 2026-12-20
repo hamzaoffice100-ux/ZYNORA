@@ -3,23 +3,25 @@ import 'package:local_auth/local_auth.dart';
 class BiometricService {
   final LocalAuthentication _auth = LocalAuthentication();
 
-  Future<bool> isBiometricAvailable() async {
+  Future<List<BiometricType>> getAvailableBiometrics() async {
     try {
-      if (!await _auth.isDeviceSupported()) return false;
-      if (!await _auth.canCheckBiometrics) return false;
-
-      final available = await _auth.getAvailableBiometrics();
-
-      return available.any(
-        (type) =>
-            type == BiometricType.fingerprint ||
-            type == BiometricType.face ||
-            type == BiometricType.strong ||
-            type == BiometricType.weak,
-      );
+      if (!await _auth.isDeviceSupported()) return [];
+      if (!await _auth.canCheckBiometrics) return [];
+      return await _auth.getAvailableBiometrics();
     } catch (_) {
-      return false;
+      return [];
     }
+  }
+
+  Future<bool> isBiometricAvailable() async {
+    final available = await getAvailableBiometrics();
+    return available.any(
+      (type) =>
+          type == BiometricType.fingerprint ||
+          type == BiometricType.face ||
+          type == BiometricType.strong ||
+          type == BiometricType.weak,
+    );
   }
 
   Future<bool> authenticate() async {

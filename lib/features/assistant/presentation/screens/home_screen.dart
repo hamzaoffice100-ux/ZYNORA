@@ -453,10 +453,10 @@ class _OrbSection extends StatelessWidget {
       builder: (context, state) {
         final screenHeight = MediaQuery.sizeOf(context).height;
         final reactorSize = screenHeight < 700
-            ? 165.0
+            ? 185.0
             : screenHeight < 800
-                ? 185.0
-                : 205.0;
+                ? 205.0
+                : 225.0;
 
         return Column(
           children: [

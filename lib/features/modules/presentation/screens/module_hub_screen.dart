@@ -250,7 +250,7 @@ class _ModuleHubScreenState extends State<ModuleHubScreen> {
                         valueListenable: HudThemeStore.selected,
                         builder: (context, themeIndex, _) => ReactorWidget(
                           phase: state.phase,
-                          size: 190,
+                          size: 225,
                           themeIndex: themeIndex,
                           onTap: () => Navigator.push(
                             context,

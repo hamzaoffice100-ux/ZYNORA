@@ -190,34 +190,142 @@ class _HudPainter extends CustomPainter {
   }
 
   void _arcReactor(Canvas canvas, Offset c, double r, double a, double k) {
+    // Deep outer energy halo.
+    canvas.drawCircle(
+      c,
+      r * 0.405,
+      Paint()
+        ..color = color.withValues(alpha: 0.12 * k)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+    );
+
+    // Metallic outer shell with a subtle illuminated bevel.
+    final shellRect = Rect.fromCircle(center: c, radius: r * 0.445);
+    canvas.drawCircle(
+      c,
+      r * 0.445,
+      Paint()
+        ..shader = SweepGradient(
+          transform: GradientRotation(a * 0.12),
+          colors: [
+            Colors.white.withValues(alpha: 0.55 * k),
+            color.withValues(alpha: 0.75 * k),
+            const Color(0xFF102B43),
+            Colors.white.withValues(alpha: 0.18 * k),
+            color.withValues(alpha: 0.8 * k),
+          ],
+        ).createShader(shellRect),
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.026,
+    );
+
+    canvas.drawCircle(
+      c,
+      r * 0.405,
+      Paint()
+        ..color = const Color(0xFF061322).withValues(alpha: 0.9)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.025,
+    );
+
+    // Seven concentric machined energy rings.
     for (var i = 0; i < 7; i++) {
-      final radius = r * (0.19 + i * 0.047);
+      final radius = r * (0.17 + i * 0.045);
+      final rect = Rect.fromCircle(center: c, radius: radius);
+
       canvas.drawCircle(
         c,
         radius,
         Paint()
-          ..color = color.withValues(alpha: (0.25 + i * 0.08) * k)
+          ..color = Colors.black.withValues(alpha: 0.35)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = i.isEven ? 2.4 : 1.0,
+          ..strokeWidth = i.isEven ? 5 : 3,
+      );
+
+      canvas.drawCircle(
+        c,
+        radius,
+        Paint()
+          ..shader = SweepGradient(
+            transform: GradientRotation(-a * (i.isEven ? 1 : -1)),
+            colors: [
+              color.withValues(alpha: 0.12 * k),
+              Colors.white.withValues(alpha: 0.9 * k),
+              color.withValues(alpha: 0.65 * k),
+              const Color(0xFF102B43),
+              color.withValues(alpha: 0.2 * k),
+            ],
+          ).createShader(rect)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = i.isEven ? 2.8 : 1.4,
       );
     }
 
-    for (var i = 0; i < 6; i++) {
-      final rect = Rect.fromCircle(center: c, radius: r * (0.34 + i * 0.018));
+    // Counter-rotating segmented energy arcs.
+    for (var i = 0; i < 8; i++) {
+      final radius = r * (0.285 + (i % 3) * 0.047);
+      final rect = Rect.fromCircle(center: c, radius: radius);
+      final start = a * (i.isEven ? 1 : -1) + i * math.pi / 4;
+
       canvas.drawArc(
         rect,
-        a * (i.isEven ? 1 : -1) + i,
-        math.pi * 0.32,
+        start,
+        math.pi * 0.19,
         false,
         Paint()
-          ..color = color.withValues(alpha: k)
+          ..color = color.withValues(alpha: 0.95 * k)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3,
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = r * 0.018
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+      );
+
+      canvas.drawArc(
+        rect,
+        start,
+        math.pi * 0.19,
+        false,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.7 * k)
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 1.1,
       );
     }
 
+    // Floating radial energy markers.
     _ticks(canvas, c, r, a, k, 72);
     _nodes(canvas, c, r * 0.43, a, 6, k);
+
+    // Inner chamber: dark metallic housing and luminous core.
+    canvas.drawCircle(
+      c,
+      r * 0.145,
+      Paint()
+        ..color = const Color(0xFF06101D)
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawCircle(
+      c,
+      r * 0.145,
+      Paint()
+        ..color = color.withValues(alpha: 0.9 * k)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.012
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawCircle(
+      c,
+      r * 0.105,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0.95 * k),
+            color.withValues(alpha: 0.85 * k),
+            color.withValues(alpha: 0.12 * k),
+          ],
+        ).createShader(Rect.fromCircle(center: c, radius: r * 0.105)),
+    );
   }
 
   void _classic(Canvas canvas, Offset c, double r, double a, double k) {

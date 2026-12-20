@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:local_auth/local_auth.dart';
 
 import '../../../../core/di/injector.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -17,6 +18,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   bool _enabled = false;
   bool _loading = true;
   bool _loadFailed = false;
+  List<BiometricType> _availableBiometrics = [];
 
   bool _welcomeEnabled = true;
   bool _welcomeLoaded = false;
@@ -89,10 +91,13 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   Future<void> _loadSetting() async {
     final enabled =
         await Injector.securityPreferences.readBiometricEnabled();
+    final biometrics =
+        await Injector.biometricService.getAvailableBiometrics();
 
     if (!mounted) return;
 
     setState(() {
+      _availableBiometrics = biometrics;
       _loadFailed = enabled == null;
       if (enabled != null) _enabled = enabled;
       _loading = false;
@@ -105,10 +110,20 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     setState(() => _loading = true);
 
     if (value) {
-      final available =
-          await Injector.biometricService.isBiometricAvailable();
+      final biometrics =
+          await Injector.biometricService.getAvailableBiometrics();
 
       if (!mounted) return;
+
+      setState(() => _availableBiometrics = biometrics);
+
+      final available = biometrics.any(
+        (type) =>
+            type == BiometricType.face ||
+            type == BiometricType.fingerprint ||
+            type == BiometricType.strong ||
+            type == BiometricType.weak,
+      );
 
       if (!available) {
         setState(() => _loading = false);
@@ -152,6 +167,33 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
+    );
+  }
+
+  Widget _biometricStatusRow(
+    IconData icon,
+    String label,
+    bool available,
+  ) {
+    return Row(
+      children: [
+        Icon(icon, color: JarvisColors.neonCyan, size: 22),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: JarvisColors.textPrimary),
+          ),
+        ),
+        Text(
+          available ? 'ENROLLED' : 'NOT REPORTED',
+          style: TextStyle(
+            color: available ? JarvisColors.success : JarvisColors.textSecondary,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
     );
   }
 
@@ -265,6 +307,59 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                     Icons.fingerprint,
                     color: JarvisColors.neonCyan,
                     size: 32,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Card(
+                color: JarvisColors.surface,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'ANDROID BIOMETRIC STATUS',
+                        style: TextStyle(
+                          color: JarvisColors.neonCyan,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      _biometricStatusRow(
+                        Icons.face_rounded,
+                        'Face authentication',
+                        _availableBiometrics.contains(BiometricType.face),
+                      ),
+                      const SizedBox(height: 12),
+                      _biometricStatusRow(
+                        Icons.fingerprint_rounded,
+                        'Fingerprint',
+                        _availableBiometrics.contains(BiometricType.fingerprint),
+                      ),
+                      if (_availableBiometrics.isNotEmpty &&
+                          !_availableBiometrics.contains(BiometricType.face) &&
+                          !_availableBiometrics.contains(BiometricType.fingerprint))
+                        const Padding(
+                          padding: EdgeInsets.only(top: 12),
+                          child: Text(
+                            'Android reports biometric capability, but does not identify the enrolled modality.',
+                            style: TextStyle(
+                              color: JarvisColors.textSecondary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Status reflects enrolled biometrics reported by Android.',
+                        style: TextStyle(
+                          color: JarvisColors.textSecondary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
