@@ -214,7 +214,7 @@ class _HudPainter extends CustomPainter {
             Colors.white.withValues(alpha: 0.18 * k),
             color.withValues(alpha: 0.8 * k),
           ],
-        ).createShader(shellRect),
+        ).createShader(shellRect)
         ..style = PaintingStyle.stroke
         ..strokeWidth = r * 0.026,
     );
