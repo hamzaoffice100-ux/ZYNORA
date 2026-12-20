@@ -325,7 +325,7 @@ class _HudPainter extends CustomPainter {
         Paint()
           ..color = color.withValues(alpha: k)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 4 - i,
+          ..strokeWidth = 4.0 - i,
       );
     }
     _nodes(canvas, c, r * 0.43, -a, 4, k);
