@@ -13,6 +13,7 @@ import '../../domain/entities/assistant_entities.dart';
 import '../../domain/entities/task_entities.dart';
 import '../../domain/services/task_planner.dart';
 import '../../domain/services/task_executor.dart';
+import '../../domain/services/ai_router.dart';
 import '../../domain/repositories/assistant_repository.dart';
 
 // ============================== EVENTS ==============================
@@ -480,15 +481,65 @@ class AssistantBloc extends Bloc<AssistantEvent, AssistantState> {
   }
 
   String _friendlyError(Object e) {
+    if (e is AllProvidersFailedException) {
+      final details = e.failures.map((failure) {
+        return '${failure.provider} (${failure.category})';
+      }).join(', ');
+
+      return 'I could not get a response from any configured AI provider. '
+          'Provider status: $details. Check Provider Settings, API keys, '
+          'and your network connection.';
+    }
+
     final msg = e.toString().toLowerCase();
+
     if (msg.contains('api_key') ||
         msg.contains('api key') ||
         msg.contains('not configured')) {
-      return 'the active AI provider is not configured. Open Provider Settings to add its API key.';
+      return 'the active AI provider is not configured. '
+          'Open Provider Settings to add its API key.';
     }
-    if (msg.contains('socketexception') || msg.contains('network')) {
+
+    if (msg.contains('401') ||
+        msg.contains('403') ||
+        msg.contains('unauthorized') ||
+        msg.contains('invalid api key') ||
+        msg.contains('authentication')) {
+      return 'the AI provider rejected its credentials. '
+          'Check the API key in Provider Settings.';
+    }
+
+    if (msg.contains('429') ||
+        msg.contains('quota') ||
+        msg.contains('rate limit')) {
+      return 'the AI provider quota or rate limit has been reached. '
+          'Check your provider usage and billing limits.';
+    }
+
+    if (msg.contains('timeout') || msg.contains('timed out')) {
+      return 'the AI provider took too long to respond. Please try again.';
+    }
+
+    if (msg.contains('socketexception') ||
+        msg.contains('network') ||
+        msg.contains('connection')) {
       return 'I cannot reach the network right now.';
     }
+
+    if (msg.contains('500') ||
+        msg.contains('502') ||
+        msg.contains('503') ||
+        msg.contains('504') ||
+        msg.contains('server')) {
+      return 'the AI provider service is temporarily unavailable. '
+          'Please try again later.';
+    }
+
+    if (msg.contains('404') || msg.contains('model')) {
+      return 'the selected AI model is unavailable. '
+          'Check the provider model configuration.';
+    }
+
     return 'an unexpected fault occurred.';
   }
 

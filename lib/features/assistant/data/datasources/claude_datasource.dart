@@ -48,8 +48,9 @@ class ClaudeDatasource {
     ).timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
-      final body = response.body.length > 200 ? response.body.substring(0, 200) : response.body;
-      throw Exception('Claude request failed (${response.statusCode}): $body');
+      throw Exception(
+        'Claude request failed with HTTP ${response.statusCode}.',
+      );
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;

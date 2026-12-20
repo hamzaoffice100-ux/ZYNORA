@@ -55,8 +55,8 @@ void main() {
       router.selectProvider('gemini');
     });
 
-    test('fallback is disabled by default', () {
-      expect(router.fallbackEnabled, isFalse);
+    test('fallback is enabled by default', () {
+      expect(router.fallbackEnabled, isTrue);
     });
 
     test('sends normal request only to active provider', () async {
@@ -67,7 +67,18 @@ void main() {
       expect(fallback.calls, 0);
     });
 
-    test('does not fallback when active provider fails by default', () async {
+    test('automatically falls back when active provider fails', () async {
+      active.shouldFail = true;
+
+      final result = await router.sendMessage('Hello');
+
+      expect(result, 'Fallback response');
+      expect(active.calls, 1);
+      expect(fallback.calls, 1);
+    });
+
+    test('does not fallback when fallback is disabled', () async {
+      router.fallbackEnabled = false;
       active.shouldFail = true;
 
       await expectLater(
@@ -79,13 +90,37 @@ void main() {
       expect(fallback.calls, 0);
     });
 
-    test('uses fallback only after explicit opt-in', () async {
-      router.fallbackEnabled = true;
+    test('reports all failed providers with safe categories', () async {
       active.shouldFail = true;
+      fallback.shouldFail = true;
 
-      final result = await router.sendMessage('Hello');
+      await expectLater(
+        router.sendMessage('Hello'),
+        throwsA(
+          isA<AllProvidersFailedException>()
+              .having(
+                (error) => error.failures.length,
+                'failure count',
+                2,
+              )
+              .having(
+                (error) => error.failures[0].provider,
+                'first provider',
+                'Gemini',
+              )
+              .having(
+                (error) => error.failures[1].provider,
+                'second provider',
+                'OpenAI',
+              )
+              .having(
+                (error) => error.failures[0].category,
+                'safe category',
+                'request failed',
+              ),
+        ),
+      );
 
-      expect(result, 'Fallback response');
       expect(active.calls, 1);
       expect(fallback.calls, 1);
     });

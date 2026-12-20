@@ -47,8 +47,9 @@ class DeepSeekDatasource {
     ).timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
-      final body = response.body.length > 200 ? response.body.substring(0, 200) : response.body;
-      throw Exception('DeepSeek request failed (${response.statusCode}): $body');
+      throw Exception(
+        'DeepSeek request failed with HTTP ${response.statusCode}.',
+      );
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;

@@ -111,43 +111,49 @@ class GeminiDatasource {
     return generativeModel.startChat();
   }
 
-  /// Maps SDK/network failures to detailed, actionable messages.
+  /// Maps SDK/network failures to safe, actionable messages.
   String _explain(Object error) {
-    if (error is GenerativeAIException) {
-      debugPrint('[SFC Jarvis] Gemini API error: ${error.message}');
-      final m = error.message.toLowerCase();
-      if (m.contains('api key') ||
-          m.contains('api_key') ||
-          m.contains('permission denied') ||
-          m.contains('unauthenticated') ||
-          m.contains('401') ||
-          m.contains('403')) {
-        return 'Invalid or unauthorized Gemini API key: ${error.message} '
-            '(Tap the gear icon to update it.)';
-      }
-      if (m.contains('quota') ||
-          m.contains('resource_exhausted') ||
-          m.contains('429')) {
-        return 'Gemini quota exceeded: ${error.message}';
-      }
-      if (m.contains('404') || m.contains('not found')) {
-        return 'Gemini model "$_model" not available for this key: '
-            '${error.message}';
-      }
-      if (m.contains('500') || m.contains('503') || m.contains('unavailable')) {
-        return 'Gemini service temporarily unavailable: ${error.message}';
-      }
-      return 'Gemini API error: ${error.message}';
+    final message = error is GenerativeAIException
+        ? error.message.toLowerCase()
+        : error.toString().toLowerCase();
+
+    if (message.contains('api key') ||
+        message.contains('api_key') ||
+        message.contains('permission denied') ||
+        message.contains('unauthenticated') ||
+        message.contains('401') ||
+        message.contains('403')) {
+      return 'Gemini authentication failed. Check the API key in Provider Settings.';
     }
-    debugPrint('[SFC Jarvis] Gemini transport error: $error');
-    final s = error.toString().toLowerCase();
-    if (s.contains('socketexception') ||
-        s.contains('failed host lookup') ||
-        s.contains('connection')) {
-      return 'Network error reaching Gemini — check internet connectivity. '
-          '($error)';
+
+    if (message.contains('quota') ||
+        message.contains('resource_exhausted') ||
+        message.contains('429')) {
+      return 'Gemini quota or rate limit reached. Check your provider usage.';
     }
-    return 'Gemini request failed: $error';
+
+    if (message.contains('404') || message.contains('not found')) {
+      return 'The configured Gemini model is unavailable.';
+    }
+
+    if (message.contains('500') ||
+        message.contains('503') ||
+        message.contains('unavailable')) {
+      return 'Gemini service is temporarily unavailable. Please try again later.';
+    }
+
+    if (message.contains('socketexception') ||
+        message.contains('failed host lookup') ||
+        message.contains('connection') ||
+        message.contains('network')) {
+      return 'Network error reaching Gemini. Check your internet connection.';
+    }
+
+    if (message.contains('timeout') || message.contains('timed out')) {
+      return 'Gemini request timed out. Please try again.';
+    }
+
+    return 'Gemini request failed. Please check Provider Settings and try again.';
   }
 
   /// Sends [prompt] to Gemini with full conversational context.

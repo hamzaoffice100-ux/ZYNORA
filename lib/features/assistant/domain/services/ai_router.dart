@@ -1,6 +1,31 @@
 import 'ai_provider.dart';
 
-/// Selects and manages the active AI provider.
+/// Safe diagnostic information for a failed provider.
+class ProviderFailure {
+  const ProviderFailure({
+    required this.provider,
+    required this.category,
+  });
+
+  final String provider;
+  final String category;
+
+  @override
+  String toString() => '$provider: $category';
+}
+
+/// Thrown when every configured provider fails.
+class AllProvidersFailedException implements Exception {
+  const AllProvidersFailedException(this.failures);
+
+  final List<ProviderFailure> failures;
+
+  @override
+  String toString() =>
+      'All enabled AI providers failed: ${failures.join('; ')}';
+}
+
+/// Selects and manages all configured AI providers.
 class AIRouter {
   AIRouter(List<AIProvider> providers) {
     for (final provider in providers) {
@@ -12,8 +37,8 @@ class AIRouter {
   String? _activeProviderId;
   String _sharedContext = '';
 
-  /// Automatic provider fallback is disabled unless explicitly enabled.
-  bool fallbackEnabled = false;
+  /// Automatic provider fallback is enabled by default.
+  bool fallbackEnabled = true;
 
   void setSharedContext(String context) {
     _sharedContext = context.trim();
@@ -25,8 +50,7 @@ class AIRouter {
 
   String get sharedContext => _sharedContext;
 
-  List<AIProvider> get providers =>
-      List.unmodifiable(_providers.values);
+  List<AIProvider> get providers => List.unmodifiable(_providers.values);
 
   String? get activeProviderId => _activeProviderId;
 
@@ -57,8 +81,7 @@ class AIRouter {
     return provider.sendMessage(message);
   }
 
-  /// Uses the active provider. Other providers are tried only after
-  /// the user explicitly enables fallback in settings.
+  /// Uses the active provider first, then configured alternatives.
   Future<String> sendMessage(String message) async {
     final active = activeProvider;
 
@@ -71,11 +94,14 @@ class AIRouter {
     try {
       return await active.sendMessage(message);
     } catch (error) {
-      if (!fallbackEnabled) {
-        rethrow;
-      }
+      if (!fallbackEnabled) rethrow;
 
-      Object lastError = error;
+      final failures = <ProviderFailure>[
+        ProviderFailure(
+          provider: active.name,
+          category: _classifyError(error),
+        ),
+      ];
 
       for (final provider in _providers.values) {
         if (provider.id == active.id ||
@@ -87,12 +113,62 @@ class AIRouter {
         try {
           return await provider.sendMessage(message);
         } catch (fallbackError) {
-          lastError = fallbackError;
+          failures.add(
+            ProviderFailure(
+              provider: provider.name,
+              category: _classifyError(fallbackError),
+            ),
+          );
         }
       }
 
-      throw Exception('All enabled AI providers failed. Last error: $lastError');
+      throw AllProvidersFailedException(
+        List.unmodifiable(failures),
+      );
     }
+  }
+
+  String _classifyError(Object error) {
+    final message = error.toString().toLowerCase();
+
+    if (message.contains('401') ||
+        message.contains('403') ||
+        message.contains('unauthorized') ||
+        message.contains('invalid api key') ||
+        message.contains('authentication')) {
+      return 'authentication';
+    }
+
+    if (message.contains('429') ||
+        message.contains('quota') ||
+        message.contains('rate limit')) {
+      return 'quota or rate limit';
+    }
+
+    if (message.contains('timeout') ||
+        message.contains('timed out')) {
+      return 'timeout';
+    }
+
+    if (message.contains('socketexception') ||
+        message.contains('network') ||
+        message.contains('connection')) {
+      return 'network';
+    }
+
+    if (message.contains('500') ||
+        message.contains('502') ||
+        message.contains('503') ||
+        message.contains('504') ||
+        message.contains('server')) {
+      return 'server unavailable';
+    }
+
+    if (message.contains('404') || message.contains('model')) {
+      return 'model unavailable';
+    }
+
+    return 'request failed';
   }
 
   void resetConversation() {

@@ -94,9 +94,9 @@ class Injector {
   static Future<void> restoreFallbackPreference() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      aiRouter.fallbackEnabled = prefs.getBool(fallbackPrefKey) ?? false;
+      aiRouter.fallbackEnabled = prefs.getBool(fallbackPrefKey) ?? true;
     } catch (_) {
-      aiRouter.fallbackEnabled = false;
+      aiRouter.fallbackEnabled = true;
     }
   }
 
@@ -280,7 +280,7 @@ class Injector {
       aiRouter.selectProvider(localLLMProvider.id);
     }
 
-    assistantRepository = AssistantRepositoryImpl(aiRouter, geminiDatasource);
+    assistantRepository = AssistantRepositoryImpl(aiRouter);
 
     speechService = SpeechService();
     ttsService = TTSService();
