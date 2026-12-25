@@ -21,11 +21,26 @@ jobs:
           distribution: zulu
           java-version: "21"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.50.1"
           cache: true
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.2.12479018" \
+            "ndk;28.2.13676358" \
+            "cmake;3.22.1"
 
       - name: Read app version
         id: version
@@ -35,6 +50,16 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
+
+      - name: Verify dependency lockfile
+        run: test -s pubspec.lock
+
+      - name: Upload dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZYNORA-pubspec-lock
+          path: pubspec.lock
+          if-no-files-found: error
 
       - name: Run tests
         run: flutter test
